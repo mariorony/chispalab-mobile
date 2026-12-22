@@ -1,0 +1,2676 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>ChispaLab — Juegos para Niños 7+</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <meta name="theme-color" content="#2563EB" />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --sky-bg: #EAF4FF;
+      --sky-deep: #D4E8FF;
+      --ink: #132347;
+      --ink-muted: #42557D;
+      --card-bg: #FFFFFF;
+      --gold: #FFB703;
+      --gold-dark: #D98A00;
+      --coral: #FF595E;
+      --coral-dark: #CC2E34;
+      --mint: #10B981;
+      --mint-dark: #047857;
+      --cobalt: #2563EB;
+      --cobalt-dark: #1D4ED8;
+      --grape: #7C3AED;
+      --grape-dark: #5B21B6;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      font-family: ui-rounded, 'SF Pro Rounded', 'Nunito', 'Quicksand', 'Segoe UI', system-ui, sans-serif;
+      background: linear-gradient(180deg, #D9ECFF 0%, #EFF7FF 45%, #FFF8E7 100%);
+      color: var(--ink);
+      overflow-x: hidden;
+      touch-action: manipulation;
+    }
+
+    /* Tactile toy button */
+    .toy-btn {
+      transition: transform 90ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 90ms ease;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .toy-btn:active:not(:disabled) {
+      transform: translateY(3px);
+    }
+    .toy-btn:focus-visible, button:focus-visible, input:focus-visible {
+      outline: 3px solid #132347;
+      outline-offset: 2px;
+    }
+
+    /* Memory 3D card */
+    .mem-card-wrap {
+      perspective: 700px;
+    }
+    .mem-card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .mem-card-wrap.flipped .mem-card-inner,
+    .mem-card-wrap.matched .mem-card-inner {
+      transform: rotateY(180deg);
+    }
+    .mem-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .mem-back {
+      transform: rotateY(180deg);
+    }
+
+    /* Pop animation */
+    @keyframes popIn {
+      0% { transform: scale(0.82); opacity: 0; }
+      70% { transform: scale(1.04); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .anim-pop {
+      animation: popIn 240ms cubic-bezier(0.2, 1.1, 0.3, 1) both;
+    }
+
+    @keyframes gentleShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      75% { transform: translateX(5px); }
+    }
+    .anim-shake {
+      animation: gentleShake 220ms ease-in-out;
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+    .anim-float {
+      animation: floatSlow 2.6s ease-in-out infinite;
+    }
+
+    /* Reduced motion override */
+    .reduce-motion *, .reduce-motion *::before, .reduce-motion *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    /* Chess piece crisp contrast */
+    .chess-piece-w {
+      color: #FFFFFF;
+      text-shadow:
+        -1.5px -1.5px 0 #132347,
+         1.5px -1.5px 0 #132347,
+        -1.5px  1.5px 0 #132347,
+         1.5px  1.5px 0 #132347,
+         0 2px 3px rgba(19, 35, 71, 0.35);
+    }
+    .chess-piece-b {
+      color: #1A2440;
+      text-shadow:
+        -1px -1px 0 #FFFFFF,
+         1px -1px 0 #FFFFFF,
+        -1px  1px 0 #FFFFFF,
+         1px  1px 0 #FFFFFF,
+         0 2px 2px rgba(19, 35, 71, 0.25);
+    }
+
+    /* Safe-area mobile shell */
+    .app-shell {
+      max-width: 440px;
+      min-height: 100dvh;
+      margin: 0 auto;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+  </style>
+</head>
+<body>
+  <div id="app" class="app-shell px-3 pb-4">
+    <!-- Rendered dynamically -->
+  </div>
+
+  <!-- Live region for screen readers -->
+  <div id="sr-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Modal Layer -->
+  <div id="modal-root" class="fixed inset-0 z-50 hidden items-center justify-center bg-[#132347]/60 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================================
+   * 1. PERSISTENCE (LOCAL-FIRST, ZERO PII — COPPA/GDPR-K COMPLIANT)
+   * ========================================================================= */
+  const STORAGE_KEY = 'chispalab_kids_v1';
+
+  const AVATARS = [
+    { id: 'fox', emoji: '🦊', name: 'Zorro Veloz', cost: 0, bg: '#FFEDD5' },
+    { id: 'owl', emoji: '🦉', name: 'Búho Sabio', cost: 0, bg: '#E0E7FF' },
+    { id: 'panda', emoji: '🐼', name: 'Panda Genio', cost: 3, bg: '#DCFCE7' },
+    { id: 'robot', emoji: '🤖', name: 'Robo Chispa', cost: 6, bg: '#DBEAFE' },
+    { id: 'cat', emoji: '🐱', name: 'Gato Lunar', cost: 10, bg: '#FCE7F3' },
+    { id: 'dino', emoji: '🦖', name: 'Dino Turbo', cost: 15, bg: '#D1FAE5' },
+    { id: 'octo', emoji: '🐙', name: 'Pulpo Mágico', cost: 22, bg: '#EDE9FE' },
+    { id: 'dragon', emoji: '🐉', name: 'Dragón Solar', cost: 30, bg: '#FEF3C7' },
+  ];
+
+  const MEDALS = [
+    { id: 'first_star', emoji: '🌟', title: 'Primera Chispa', desc: 'Gana tu primera estrella' },
+    { id: 'chess_win', emoji: '👑', title: 'Jaque Maestro', desc: 'Gana una partida en Ajedrez Júnior' },
+    { id: 'logic_3', emoji: '🧩', title: 'Mente Lógica', desc: 'Completa 3 niveles de Camino Mágico' },
+    { id: 'mem_win', emoji: '🧠', title: 'Súper Memoria', desc: 'Completa Parejas Espaciales' },
+    { id: 'math_win', emoji: '🚀', title: 'Piloto Matemático', desc: 'Llega al planeta en Cohete Matemático' },
+    { id: 'arcade_100', emoji: '☄️', title: 'Cazador Estelar', desc: 'Logra 100+ puntos en Atrapa Estrellas' },
+  ];
+
+  const DEFAULT_STATE = {
+    avatarId: 'fox',
+    stars: 0,
+    gamesPlayed: 0,
+    medals: [],
+    best: {
+      chessWins: 0,
+      logicSolved: [], // array of level indices
+      memoryBestMoves: {},
+      mathBestScore: 0,
+      arcadeBest: 0,
+    },
+    settings: {
+      muted: false,
+      sfxVol: 0.75,
+      musicVol: 0.35,
+      musicOn: false,
+      reduceMotion: false,
+    },
+  };
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return structuredClone(DEFAULT_STATE);
+      const parsed = JSON.parse(raw);
+      return {
+        ...structuredClone(DEFAULT_STATE),
+        ...parsed,
+        best: { ...structuredClone(DEFAULT_STATE.best), ...(parsed.best || {}) },
+        settings: { ...structuredClone(DEFAULT_STATE.settings), ...(parsed.settings || {}) },
+      };
+    } catch {
+      return structuredClone(DEFAULT_STATE);
+    }
+  }
+
+  let state = loadState();
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // Ignore storage quota errors in private mode
+    }
+  }
+
+  function announce(msg) {
+    const el = document.getElementById('sr-live');
+    if (el) el.textContent = msg;
+  }
+
+  function addStars(amount, reasonMedalId = null) {
+    state.stars += amount;
+    state.gamesPlayed += 1;
+    if (state.stars >= 1 && !state.medals.includes('first_star')) {
+      state.medals.push('first_star');
+    }
+    if (reasonMedalId && !state.medals.includes(reasonMedalId)) {
+      state.medals.push(reasonMedalId);
+    }
+    saveState();
+  }
+
+  function applyMotionPref() {
+    document.documentElement.classList.toggle('reduce-motion', !!state.settings.reduceMotion);
+  }
+  applyMotionPref();
+
+  /* =========================================================================
+   * 2. WEB AUDIO SYNTHESIZER (BUS GRAPH, SQUARED GAIN, PITCH RANDOMIZATION)
+   * ========================================================================= */
+  const SoundFX = (() => {
+    let ctx = null;
+    let masterGain = null;
+    let sfxGain = null;
+    let musicGain = null;
+    let musicTimer = null;
+    let noteStep = 0;
+
+    function ensure() {
+      if (!ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return false;
+        ctx = new AudioCtx();
+        const limiter = ctx.createDynamicsCompressor();
+        limiter.threshold.value = -3;
+        limiter.ratio.value = 12;
+        masterGain = ctx.createGain();
+        sfxGain = ctx.createGain();
+        musicGain = ctx.createGain();
+        sfxGain.connect(masterGain);
+        musicGain.connect(masterGain);
+        masterGain.connect(limiter);
+        limiter.connect(ctx.destination);
+        syncVolumes();
+      }
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+      return true;
+    }
+
+    function syncVolumes() {
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const muted = state.settings.muted;
+      masterGain.gain.setTargetAtTime(muted ? 0 : 0.85, now, 0.02);
+      const sv = state.settings.sfxVol;
+      const mv = state.settings.musicVol;
+      sfxGain.gain.setTargetAtTime(sv * sv, now, 0.02);
+      musicGain.gain.setTargetAtTime(state.settings.musicOn ? mv * mv * 0.45 : 0, now, 0.04);
+    }
+
+    function tone(freq, dur = 0.12, type = 'sine', vol = 0.35, delay = 0, randomize = true) {
+      if (state.settings.muted || !ensure()) return;
+      const now = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      const jitter = randomize ? 1 + (Math.random() * 0.06 - 0.03) : 1;
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq * jitter, now);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.001, vol), now + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(g);
+      g.connect(sfxGain);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    }
+
+    function play(kind, combo = 0) {
+      if (state.settings.muted) return;
+      switch (kind) {
+        case 'tap': tone(520, 0.06, 'triangle', 0.22); break;
+        case 'move': tone(380, 0.08, 'triangle', 0.25); tone(460, 0.07, 'sine', 0.18, 0.03); break;
+        case 'push': tone(260, 0.10, 'triangle', 0.30); tone(330, 0.08, 'sine', 0.22, 0.04); break;
+        case 'capture': tone(440, 0.08, 'square', 0.14); tone(660, 0.12, 'triangle', 0.28, 0.05); break;
+        case 'check': tone(620, 0.12, 'triangle', 0.28); tone(780, 0.16, 'triangle', 0.28, 0.10); break;
+        case 'match': {
+          const base = 523.25 * Math.pow(1.06, Math.min(combo, 8));
+          tone(base, 0.13, 'sine', 0.28, 0, false);
+          tone(base * 1.25, 0.16, 'triangle', 0.26, 0.07, false);
+          break;
+        }
+        case 'catch': {
+          const base = 587.33 * Math.pow(1.05, Math.min(combo, 10));
+          tone(base, 0.11, 'sine', 0.26, 0, false);
+          tone(base * 1.5, 0.11, 'triangle', 0.2, 0.04, false);
+          break;
+        }
+        case 'bonus':
+          [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.15, 'triangle', 0.26, i * 0.055, false));
+          break;
+        case 'error':
+        case 'hurt':
+          tone(240, 0.13, 'triangle', 0.26, 0, false);
+          tone(190, 0.16, 'sine', 0.24, 0.09, false);
+          break;
+        case 'hint':
+          tone(660, 0.10, 'sine', 0.2, 0, false);
+          tone(880, 0.14, 'sine', 0.2, 0.08, false);
+          break;
+        case 'win':
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, i) =>
+            tone(f, 0.22, 'triangle', 0.3, i * 0.09, false)
+          );
+          break;
+      }
+    }
+
+    const MELODY = [261.63, 329.63, 392.0, 440.0, 392.0, 329.63, 293.66, 392.0];
+    function startMusic() {
+      if (musicTimer) return;
+      musicTimer = setInterval(() => {
+        if (!state.settings.musicOn || state.settings.muted || document.hidden || !ctx || ctx.state !== 'running') return;
+        const f = MELODY[noteStep % MELODY.length];
+        noteStep++;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, now);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.exponentialRampToValueAtTime(0.18, now + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
+        osc.connect(g);
+        g.connect(musicGain);
+        osc.start(now);
+        osc.stop(now + 0.38);
+      }, 420);
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (!ctx) return;
+      if (document.hidden) ctx.suspend().catch(() => {});
+      else if (!state.settings.muted) ctx.resume().catch(() => {});
+    });
+
+    return {
+      unlock() { ensure(); startMusic(); syncVolumes(); },
+      play,
+      syncVolumes,
+    };
+  })();
+
+  /* =========================================================================
+   * 3. MODAL & PARENTAL GATE SYSTEM
+   * ========================================================================= */
+  const modalRoot = document.getElementById('modal-root');
+
+  function openModal(html) {
+    modalRoot.innerHTML = `<div class="anim-pop w-full max-w-[390px] rounded-3xl bg-white border-4 border-[#132347] shadow-[0_10px_0_#132347] p-5 text-[#132347]">${html}</div>`;
+    modalRoot.classList.remove('hidden');
+    modalRoot.classList.add('flex');
+    const firstBtn = modalRoot.querySelector('button, input');
+    if (firstBtn) firstBtn.focus();
+  }
+
+  function closeModal() {
+    modalRoot.classList.add('hidden');
+    modalRoot.classList.remove('flex');
+    modalRoot.innerHTML = '';
+  }
+
+  modalRoot.addEventListener('click', (e) => {
+    if (e.target === modalRoot) closeModal();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !modalRoot.classList.contains('hidden')) {
+      closeModal();
+    }
+  });
+
+  function openParentalGate() {
+    SoundFX.play('tap');
+    const a = 6 + Math.floor(Math.random() * 4); // 6..9
+    const b = 6 + Math.floor(Math.random() * 4);
+    const ans = a * b;
+    openModal(`
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-xl font-extrabold flex items-center gap-2">🔒 Zona de Familia</h2>
+        <button id="pg-close" type="button" aria-label="Cerrar" class="toy-btn w-11 h-11 rounded-2xl bg-[#EAF4FF] border-2 border-[#132347] font-black text-lg">✕</button>
+      </div>
+      <p class="text-[16px] text-[#42557D] mb-4">Para entrar a los ajustes de padres, resuelve esta multiplicación:</p>
+      <div class="text-center bg-[#EAF4FF] border-2 border-[#132347] rounded-2xl py-3 mb-4">
+        <span class="text-2xl font-black tracking-wide">${a} × ${b} = ?</span>
+      </div>
+      <form id="pg-form" class="flex gap-2">
+        <input id="pg-input" type="number" inputmode="numeric" placeholder="Respuesta" aria-label="Respuesta de multiplicación"
+          class="flex-1 h-12 px-4 rounded-2xl border-2 border-[#132347] text-lg font-bold bg-white" required />
+        <button type="submit" class="toy-btn h-12 px-5 rounded-2xl bg-[#2563EB] text-white font-extrabold border-b-4 border-[#1D4ED8]">Entrar</button>
+      </form>
+      <p id="pg-err" class="text-sm font-bold text-[#CC2E34] mt-2 min-h-[20px]"></p>
+    `);
+    document.getElementById('pg-close').onclick = closeModal;
+    document.getElementById('pg-form').onsubmit = (ev) => {
+      ev.preventDefault();
+      const val = Number(document.getElementById('pg-input').value);
+      if (val === ans) {
+        SoundFX.play('match');
+        openFamilySettings();
+      } else {
+        SoundFX.play('error');
+        document.getElementById('pg-err').textContent = 'Casi — prueba de nuevo.';
+      }
+    };
+  }
+
+  function openFamilySettings() {
+    openModal(`
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-xl font-extrabold">⚙️ Ajustes de Familia</h2>
+        <button id="fs-close" type="button" aria-label="Cerrar" class="toy-btn w-11 h-11 rounded-2xl bg-[#EAF4FF] border-2 border-[#132347] font-black text-lg">✕</button>
+      </div>
+
+      <div class="space-y-4 text-[16px]">
+        <div class="bg-[#F5FAFF] border-2 border-[#CFE3FF] rounded-2xl p-3 space-y-3">
+          <label class="flex items-center justify-between gap-3">
+            <span class="font-bold">🔊 Efectos (SFX)</span>
+            <input id="fs-sfx" type="range" min="0" max="1" step="0.05" value="${state.settings.sfxVol}" class="w-36 accent-[#2563EB]" />
+          </label>
+          <label class="flex items-center justify-between gap-3">
+            <span class="font-bold">🎵 Música suave</span>
+            <input id="fs-music-on" type="checkbox" ${state.settings.musicOn ? 'checked' : ''} class="w-6 h-6 accent-[#2563EB]" />
+          </label>
+          <label class="flex items-center justify-between gap-3">
+            <span class="font-bold">✨ Reducir movimiento</span>
+            <input id="fs-motion" type="checkbox" ${state.settings.reduceMotion ? 'checked' : ''} class="w-6 h-6 accent-[#2563EB]" />
+          </label>
+        </div>
+
+        <div class="bg-[#FFFBEB] border-2 border-[#FDE68A] rounded-2xl p-3 text-sm space-y-1">
+          <div class="font-extrabold text-[15px] mb-1">📊 Resumen local (sin datos en la nube)</div>
+          <div>⭐ Estrellas ganadas: <strong>${state.stars}</strong></div>
+          <div>🎮 Partidas jugadas: <strong>${state.gamesPlayed}</strong></div>
+          <div>♟️ Victorias en ajedrez: <strong>${state.best.chessWins}</strong></div>
+          <div>🧩 Niveles lógicos resueltos: <strong>${state.best.logicSolved.length} / 9</strong></div>
+          <div>⭐ Récord Arcade: <strong>${state.best.arcadeBest} pts</strong></div>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <button id="fs-reset" type="button" class="toy-btn h-12 px-4 rounded-2xl bg-[#FEE2E2] text-[#991B1B] font-extrabold border-2 border-[#EF4444]">Reiniciar progreso</button>
+          <button id="fs-done" type="button" class="toy-btn h-12 px-5 rounded-2xl bg-[#2563EB] text-white font-extrabold border-b-4 border-[#1D4ED8]">Guardar</button>
+        </div>
+      </div>
+    `);
+    document.getElementById('fs-close').onclick = closeModal;
+    document.getElementById('fs-done').onclick = () => { SoundFX.play('tap'); closeModal(); renderApp();
+  if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); } };
+    document.getElementById('fs-sfx').oninput = (e) => {
+      state.settings.sfxVol = Number(e.target.value);
+      saveState(); SoundFX.syncVolumes(); SoundFX.play('tap');
+    };
+    document.getElementById('fs-music-on').onchange = (e) => {
+      state.settings.musicOn = e.target.checked;
+      saveState(); SoundFX.unlock(); SoundFX.syncVolumes();
+    };
+    document.getElementById('fs-motion').onchange = (e) => {
+      state.settings.reduceMotion = e.target.checked;
+      saveState(); applyMotionPref();
+    };
+    document.getElementById('fs-reset').onclick = () => {
+      state = structuredClone(DEFAULT_STATE);
+      saveState(); applyMotionPref(); SoundFX.syncVolumes();
+      closeModal(); renderApp();
+  if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }
+    };
+  }
+
+  function showVictoryModal({ emoji = '🎉', title, subtitle, starsEarned, onReplay, onNext = null, nextLabel = 'Siguiente nivel' }) {
+    SoundFX.play('win');
+    announce(`${title}. Ganaste ${starsEarned} estrellas.`);
+    const starsHtml = [1, 2, 3].map(i =>
+      `<span class="text-4xl ${i <= starsEarned ? '' : 'opacity-25 grayscale'}">⭐</span>`
+    ).join('');
+    openModal(`
+      <div class="text-center">
+        <div class="text-5xl mb-2">${emoji}</div>
+        <h2 class="text-2xl font-black mb-1">${title}</h2>
+        <p class="text-[16px] text-[#42557D] mb-3">${subtitle}</p>
+        <div class="flex justify-center gap-2 mb-5">${starsHtml}</div>
+        <div class="flex flex-col gap-2.5">
+          ${onNext ? `<button id="vm-next" type="button" class="toy-btn w-full h-14 rounded-2xl bg-[#10B981] text-white text-lg font-extrabold border-b-4 border-[#047857]">${nextLabel}</button>` : ''}
+          <button id="vm-replay" type="button" class="toy-btn w-full h-14 rounded-2xl bg-[#2563EB] text-white text-lg font-extrabold border-b-4 border-[#1D4ED8]">Jugar otra vez</button>
+          <button id="vm-home" type="button" class="toy-btn w-full h-12 rounded-2xl bg-[#EAF4FF] text-[#132347] text-[16px] font-extrabold border-2 border-[#132347]">Volver al inicio</button>
+        </div>
+      </div>
+    `);
+    if (onNext) document.getElementById('vm-next').onclick = () => { closeModal(); onNext(); };
+    document.getElementById('vm-replay').onclick = () => { closeModal(); onReplay(); };
+    document.getElementById('vm-home').onclick = () => { closeModal(); goHome(); };
+  }
+
+  /* =========================================================================
+   * 4. ROUTER & SHARED TOP CHROME
+   * ========================================================================= */
+  let currentRoute = 'home'; // 'home' | 'collection' | 'chess' | 'logic' | 'memory' | 'math' | 'arcade'
+  let cleanupCurrentGame = null;
+
+  function go(route) {
+    SoundFX.unlock();
+    SoundFX.play('tap');
+    if (cleanupCurrentGame) {
+      cleanupCurrentGame();
+      cleanupCurrentGame = null;
+    }
+    currentRoute = route;
+    renderApp();
+  if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
+  function goHome() {
+    go('home');
+  }
+
+  function getCurrentAvatar() {
+    return AVATARS.find(a => a.id === state.avatarId) || AVATARS[0];
+  }
+
+  function renderTopBarHome() {
+    const av = getCurrentAvatar();
+    return `
+      <header class="flex items-center justify-between gap-2 py-3 sticky top-0 z-20 bg-[#D9ECFF]/90 backdrop-blur-sm -mx-3 px-3">
+        <button id="btn-avatar" type="button" aria-label="Cambiar avatar y ver medallas"
+          class="toy-btn flex items-center gap-2.5 bg-white border-2 border-[#132347] rounded-2xl px-3 h-12 shadow-[0_3px_0_#132347]">
+          <span class="w-8 h-8 rounded-xl flex items-center justify-center text-xl" style="background:${av.bg}">${av.emoji}</span>
+          <span class="font-extrabold text-[15px] leading-tight text-left">
+            <span class="block">${av.name}</span>
+          </span>
+        </button>
+
+        <div class="flex items-center gap-2">
+          <div class="flex items-center gap-1.5 bg-[#FFB703] border-2 border-[#132347] rounded-2xl px-3 h-12 shadow-[0_3px_0_#132347] font-black text-[17px] tabular-nums" aria-label="Total de estrellas: ${state.stars}">
+            <span aria-hidden="true">⭐</span>
+            <span id="hdr-stars">${state.stars}</span>
+          </div>
+          <button id="btn-mute" type="button" aria-label="${state.settings.muted ? 'Activar sonido' : 'Silenciar sonido'}"
+            class="toy-btn w-12 h-12 rounded-2xl bg-white border-2 border-[#132347] shadow-[0_3px_0_#132347] text-xl flex items-center justify-center">
+            ${state.settings.muted ? '🔇' : '🔊'}
+          </button>
+          <button id="btn-parent" type="button" aria-label="Ajustes de familia"
+            class="toy-btn w-12 h-12 rounded-2xl bg-white border-2 border-[#132347] shadow-[0_3px_0_#132347] text-xl flex items-center justify-center">
+            ⚙️
+          </button>
+        </div>
+      </header>
+    `;
+  }
+
+  function bindTopBarHome() {
+    const av = document.getElementById('btn-avatar');
+    if (av) av.onclick = () => go(currentRoute === 'collection' ? 'home' : 'collection');
+    const mt = document.getElementById('btn-mute');
+    if (mt) mt.onclick = () => {
+      state.settings.muted = !state.settings.muted;
+      saveState(); SoundFX.unlock(); SoundFX.syncVolumes();
+      if (!state.settings.muted) SoundFX.play('tap');
+      renderApp();
+  if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }
+    };
+    const pr = document.getElementById('btn-parent');
+    if (pr) pr.onclick = openParentalGate;
+  }
+
+  function renderGameHud({ title, emoji, onHelp, onRestart }) {
+    return `
+      <header class="flex items-center justify-between gap-2 py-2.5 sticky top-0 z-20 bg-[#D9ECFF]/95 backdrop-blur-sm -mx-3 px-3 border-b-2 border-[#132347]/15">
+        <button id="hud-home" type="button" aria-label="Volver al inicio"
+          class="toy-btn h-12 px-3.5 rounded-2xl bg-white border-2 border-[#132347] shadow-[0_3px_0_#132347] font-extrabold text-[15px] flex items-center gap-1.5">
+          <span aria-hidden="true">🏠</span><span>Inicio</span>
+        </button>
+
+        <div class="font-black text-[17px] text-center truncate flex items-center gap-1.5">
+          <span aria-hidden="true">${emoji}</span>
+          <span>${title}</span>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button id="hud-help" type="button" aria-label="Cómo jugar"
+            class="toy-btn w-12 h-12 rounded-2xl bg-[#FEF3C7] border-2 border-[#132347] shadow-[0_3px_0_#132347] font-black text-lg">?</button>
+          <button id="hud-mute" type="button" aria-label="${state.settings.muted ? 'Activar sonido' : 'Silenciar sonido'}"
+            class="toy-btn w-12 h-12 rounded-2xl bg-white border-2 border-[#132347] shadow-[0_3px_0_#132347] text-lg">${state.settings.muted ? '🔇' : '🔊'}</button>
+          <button id="hud-restart" type="button" aria-label="Reiniciar partida"
+            class="toy-btn w-12 h-12 rounded-2xl bg-white border-2 border-[#132347] shadow-[0_3px_0_#132347] text-lg">🔄</button>
+        </div>
+      </header>
+    `;
+  }
+
+  function bindGameHud({ onHelp, onRestart }) {
+    document.getElementById('hud-home').onclick = goHome;
+    document.getElementById('hud-help').onclick = () => { SoundFX.play('tap'); onHelp(); };
+    document.getElementById('hud-mute').onclick = () => {
+      state.settings.muted = !state.settings.muted;
+      saveState(); SoundFX.unlock(); SoundFX.syncVolumes();
+      document.getElementById('hud-mute').textContent = state.settings.muted ? '🔇' : '🔊';
+      if (!state.settings.muted) SoundFX.play('tap');
+    };
+    document.getElementById('hud-restart').onclick = () => { SoundFX.play('tap'); onRestart(); };
+  }
+
+  function renderDifficultyBar(current, onChange) {
+    const opts = [
+      { id: 'easy', label: '🌱 Explorador' },
+      { id: 'med', label: '🧭 Aventurero' },
+      { id: 'hard', label: '🏆 Maestro' },
+    ];
+    return `
+      <div class="grid grid-cols-3 gap-1.5 bg-white/80 border-2 border-[#132347] rounded-2xl p-1.5 my-2" role="group" aria-label="Nivel de dificultad">
+        ${opts.map(o => `
+          <button type="button" data-diff="${o.id}"
+            class="toy-btn h-11 rounded-xl font-extrabold text-[13px] transition-colors ${current === o.id
+              ? 'bg-[#2563EB] text-white border-b-2 border-[#1D4ED8]'
+              : 'bg-transparent text-[#132347] hover:bg-[#EAF4FF]'}"
+            aria-pressed="${current === o.id}">
+            ${o.label}
+          </button>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  /* =========================================================================
+   * 5. HOME SCREEN & COLLECTION SCREEN
+   * ========================================================================= */
+  function renderHome(root) {
+    const av = getCurrentAvatar();
+    root.innerHTML = `
+      ${renderTopBarHome()}
+
+      <main class="flex-1 flex flex-col gap-3.5 pt-1">
+        <section class="rounded-3xl bg-[#132347] text-white p-4 border-2 border-[#132347] shadow-[0_5px_0_#0A142B] flex items-center justify-between gap-3">
+          <div>
+            <h1 class="text-[22px] font-black leading-tight">¡Hola, ${av.name}!</h1>
+            <p class="text-[15px] text-[#CFE3FF] mt-1">Elige un reto para entrenar tu mente y ganar estrellas.</p>
+          </div>
+          <div class="text-5xl anim-float shrink-0" aria-hidden="true">${av.emoji}</div>
+        </section>
+
+        <!-- Featured Game 1: Ajedrez Júnior -->
+        <button id="play-chess" type="button"
+          class="toy-btn text-left w-full rounded-3xl bg-[#7C3AED] text-white p-4 border-2 border-[#132347] shadow-[0_6px_0_#132347] flex items-center justify-between gap-3">
+          <div class="space-y-1">
+            <span class="inline-flex items-center gap-1 bg-[#FFB703] text-[#132347] text-xs font-black px-2.5 py-1 rounded-full">♟️ Estrategia</span>
+            <h2 class="text-[22px] font-black leading-tight">Ajedrez Júnior</h2>
+            <p class="text-[14px] text-[#EDE9FE]">Tablero con pistas, deshacer y 3 robots rivales.</p>
+          </div>
+          <div class="w-16 h-16 rounded-2xl bg-white/20 border-2 border-white/40 flex items-center justify-center text-4xl shrink-0" aria-hidden="true">♞</div>
+        </button>
+
+        <!-- 2x2 Grid for the other 4 games -->
+        <div class="grid grid-cols-2 gap-3">
+          <button id="play-logic" type="button"
+            class="toy-btn text-left rounded-3xl bg-[#10B981] text-white p-4 border-2 border-[#132347] shadow-[0_6px_0_#132347] flex flex-col justify-between min-h-[156px]">
+            <div class="flex items-center justify-between">
+              <span class="w-12 h-12 rounded-2xl bg-white/20 border-2 border-white/40 flex items-center justify-center text-3xl" aria-hidden="true">🧩</span>
+              <span class="text-xs font-black bg-[#132347]/25 px-2 py-1 rounded-full">${state.best.logicSolved.length}/9</span>
+            </div>
+            <div class="mt-3">
+              <h2 class="text-[18px] font-black leading-tight">Camino Mágico</h2>
+              <p class="text-[13px] text-[#ECFDF5] mt-0.5">Lógica y cajas</p>
+            </div>
+          </button>
+
+          <button id="play-memory" type="button"
+            class="toy-btn text-left rounded-3xl bg-[#2563EB] text-white p-4 border-2 border-[#132347] shadow-[0_6px_0_#132347] flex flex-col justify-between min-h-[156px]">
+            <div class="flex items-center justify-between">
+              <span class="w-12 h-12 rounded-2xl bg-white/20 border-2 border-white/40 flex items-center justify-center text-3xl" aria-hidden="true">🧠</span>
+              <span class="text-xs font-black bg-[#132347]/25 px-2 py-1 rounded-full">Parejas</span>
+            </div>
+            <div class="mt-3">
+              <h2 class="text-[18px] font-black leading-tight">Parejas Espaciales</h2>
+              <p class="text-[13px] text-[#DBEAFE] mt-0.5">Memoria visual</p>
+            </div>
+          </button>
+
+          <button id="play-math" type="button"
+            class="toy-btn text-left rounded-3xl bg-[#F59E0B] text-[#132347] p-4 border-2 border-[#132347] shadow-[0_6px_0_#132347] flex flex-col justify-between min-h-[156px]">
+            <div class="flex items-center justify-between">
+              <span class="w-12 h-12 rounded-2xl bg-white/45 border-2 border-[#132347]/20 flex items-center justify-center text-3xl" aria-hidden="true">🚀</span>
+              <span class="text-xs font-black bg-white/60 px-2 py-1 rounded-full">Cálculo</span>
+            </div>
+            <div class="mt-3">
+              <h2 class="text-[18px] font-black leading-tight">Cohete Matemático</h2>
+              <p class="text-[13px] text-[#132347]/80 mt-0.5">Sumas y tablas</p>
+            </div>
+          </button>
+
+          <button id="play-arcade" type="button"
+            class="toy-btn text-left rounded-3xl bg-[#FF595E] text-white p-4 border-2 border-[#132347] shadow-[0_6px_0_#132347] flex flex-col justify-between min-h-[156px]">
+            <div class="flex items-center justify-between">
+              <span class="w-12 h-12 rounded-2xl bg-white/20 border-2 border-white/40 flex items-center justify-center text-3xl" aria-hidden="true">⭐</span>
+              <span class="text-xs font-black bg-[#132347]/25 px-2 py-1 rounded-full">Top ${state.best.arcadeBest}</span>
+            </div>
+            <div class="mt-3">
+              <h2 class="text-[18px] font-black leading-tight">Atrapa Estrellas</h2>
+              <p class="text-[13px] text-[#FFE4E6] mt-0.5">Arcade y reflejos</p>
+            </div>
+          </button>
+        </div>
+
+        <!-- Collection Shortcut -->
+        <button id="open-collection" type="button"
+          class="toy-btn w-full h-14 rounded-2xl bg-white border-2 border-[#132347] shadow-[0_4px_0_#132347] px-4 flex items-center justify-between font-extrabold text-[16px]">
+          <span class="flex items-center gap-2">🏅 Mi Colección (Avatares y Medallas)</span>
+          <span class="bg-[#EAF4FF] border border-[#132347] rounded-xl px-2.5 py-1 text-sm">${state.medals.length}/${MEDALS.length}</span>
+        </button>
+      </main>
+    `;
+
+    bindTopBarHome();
+    document.getElementById('play-chess').onclick = () => go('chess');
+    document.getElementById('play-logic').onclick = () => go('logic');
+    document.getElementById('play-memory').onclick = () => go('memory');
+    document.getElementById('play-math').onclick = () => go('math');
+    document.getElementById('play-arcade').onclick = () => go('arcade');
+    document.getElementById('open-collection').onclick = () => go('collection');
+  }
+
+  function renderCollection(root) {
+    root.innerHTML = `
+      ${renderTopBarHome()}
+      <main class="flex-1 flex flex-col gap-4 pt-1">
+        <div class="flex items-center justify-between">
+          <h1 class="text-2xl font-black">🏅 Mi Colección</h1>
+          <button id="col-back" type="button" class="toy-btn h-11 px-4 rounded-2xl bg-white border-2 border-[#132347] shadow-[0_3px_0_#132347] font-extrabold text-sm">← Volver</button>
+        </div>
+
+        <section class="bg-white rounded-3xl border-2 border-[#132347] shadow-[0_5px_0_#132347] p-4">
+          <h2 class="text-lg font-black mb-1">Elige tu avatar</h2>
+          <p class="text-sm text-[#42557D] mb-3">Gana estrellas jugando para desbloquear nuevos amigos.</p>
+          <div class="grid grid-cols-2 gap-2.5">
+            ${AVATARS.map(a => {
+              const unlocked = state.stars >= a.cost;
+              const active = state.avatarId === a.id;
+              return `
+                <button type="button" data-av="${a.id}" ${unlocked ? '' : 'disabled'}
+                  class="toy-btn rounded-2xl p-3 border-2 flex items-center gap-2.5 text-left ${active
+                    ? 'border-[#2563EB] bg-[#EFF6FF] shadow-[0_3px_0_#2563EB]'
+                    : unlocked
+                      ? 'border-[#132347] bg-white shadow-[0_3px_0_#132347]'
+                      : 'border-[#CBD5E1] bg-[#F8FAFC] opacity-65'}">
+                  <span class="w-11 h-11 rounded-xl flex items-center justify-center text-2xl shrink-0" style="background:${a.bg}">${unlocked ? a.emoji : '🔒'}</span>
+                  <div class="min-w-0">
+                    <div class="font-extrabold text-[14px] truncate">${a.name}</div>
+                    <div class="text-xs font-bold text-[#42557D]">${active ? 'Activo ✓' : unlocked ? 'Disponible' : `⭐ ${a.cost} estrellas`}</div>
+                  </div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </section>
+
+        <section class="bg-white rounded-3xl border-2 border-[#132347] shadow-[0_5px_0_#132347] p-4">
+          <h2 class="text-lg font-black mb-3">Medallas (${state.medals.length}/${MEDALS.length})</h2>
+          <div class="grid grid-cols-2 gap-2.5">
+            ${MEDALS.map(m => {
+              const got = state.medals.includes(m.id);
+              return `
+                <div class="rounded-2xl p-3 border-2 ${got ? 'border-[#FFB703] bg-[#FFFBEB]' : 'border-[#E2E8F0] bg-[#F8FAFC] opacity-65'}">
+                  <div class="text-2xl mb-1">${got ? m.emoji : '⬜'}</div>
+                  <div class="font-extrabold text-[14px]">${m.title}</div>
+                  <div class="text-xs text-[#42557D] mt-0.5">${m.desc}</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </section>
+      </main>
+    `;
+    bindTopBarHome();
+    document.getElementById('col-back').onclick = goHome;
+    root.querySelectorAll('[data-av]').forEach(btn => {
+      btn.onclick = () => {
+        const id = btn.dataset.av;
+        const av = AVATARS.find(x => x.id === id);
+        if (av && state.stars >= av.cost) {
+          state.avatarId = id;
+          saveState();
+          SoundFX.play('match');
+          renderApp();
+  if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }
+        }
+      };
+    });
+  }
+
+  /* =========================================================================
+   * 6. GAME 1: AJEDREZ JÚNIOR (COMPLETE CHESS ENGINE + 3 AI LEVELS + HINTS)
+   * ========================================================================= */
+  const CHESS_GLYPHS = {
+    wK: '♔', wQ: '♕', wR: '♖', wB: '♗', wN: '♘', wP: '♙',
+    bK: '♚', bQ: '♛', bR: '♜', bB: '♝', bN: '♞', bP: '♟',
+  };
+  const PIECE_VAL = { P: 100, N: 320, B: 330, R: 500, Q: 900, K: 20000 };
+
+  function makeInitialChess() {
+    const b = Array.from({ length: 8 }, () => Array(8).fill(null));
+    const back = ['R', 'N', 'B', 'Q', 'K', 'B', 'N', 'R'];
+    for (let c = 0; c < 8; c++) {
+      b[0][c] = 'b' + back[c];
+      b[1][c] = 'bP';
+      b[6][c] = 'wP';
+      b[7][c] = 'w' + back[c];
+    }
+    return {
+      board: b,
+      turn: 'w',
+      castle: { wK: true, wQ: true, bK: true, bQ: true },
+      ep: null, // [r, c] target square for en passant
+      capturedW: [], // black pieces captured by white
+      capturedB: [], // white pieces captured by black
+      lastMove: null,
+    };
+  }
+
+  function cloneChess(g) {
+    return {
+      board: g.board.map(row => row.slice()),
+      turn: g.turn,
+      castle: { ...g.castle },
+      ep: g.ep ? [g.ep[0], g.ep[1]] : null,
+      capturedW: g.capturedW.slice(),
+      capturedB: g.capturedB.slice(),
+      lastMove: g.lastMove ? { ...g.lastMove } : null,
+    };
+  }
+
+  function inBounds(r, c) { return r >= 0 && r < 8 && c >= 0 && c < 8; }
+
+  function isSquareAttacked(board, tr, tc, byColor) {
+    const pDir = byColor === 'w' ? 1 : -1;
+    // Pawn attacks
+    for (const dc of [-1, 1]) {
+      const pr = tr + pDir, pc = tc + dc;
+      if (inBounds(pr, pc) && board[pr][pc] === byColor + 'P') return true;
+    }
+    // Knight attacks
+    const kD = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+    for (const [dr, dc] of kD) {
+      const r = tr + dr, c = tc + dc;
+      if (inBounds(r, c) && board[r][c] === byColor + 'N') return true;
+    }
+    // King attacks
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        if (!dr && !dc) continue;
+        const r = tr + dr, c = tc + dc;
+        if (inBounds(r, c) && board[r][c] === byColor + 'K') return true;
+      }
+    }
+    // Rook / Queen straight
+    for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+      let r = tr + dr, c = tc + dc;
+      while (inBounds(r, c)) {
+        const p = board[r][c];
+        if (p) {
+          if (p[0] === byColor && (p[1] === 'R' || p[1] === 'Q')) return true;
+          break;
+        }
+        r += dr; c += dc;
+      }
+    }
+    // Bishop / Queen diagonal
+    for (const [dr, dc] of [[-1,-1],[-1,1],[1,-1],[1,1]]) {
+      let r = tr + dr, c = tc + dc;
+      while (inBounds(r, c)) {
+        const p = board[r][c];
+        if (p) {
+          if (p[0] === byColor && (p[1] === 'B' || p[1] === 'Q')) return true;
+          break;
+        }
+        r += dr; c += dc;
+      }
+    }
+    return false;
+  }
+
+  function findKing(board, color) {
+    for (let r = 0; r < 8; r++)
+      for (let c = 0; c < 8; c++)
+        if (board[r][c] === color + 'K') return [r, c];
+    return null;
+  }
+
+  function isInCheck(board, color) {
+    const k = findKing(board, color);
+    if (!k) return false;
+    return isSquareAttacked(board, k[0], k[1], color === 'w' ? 'b' : 'w');
+  }
+
+  function applyChessMove(g, m) {
+    const ng = cloneChess(g);
+    const b = ng.board;
+    const piece = b[m.fr][m.fc];
+    const color = piece[0];
+    const type = piece[1];
+    const target = b[m.tr][m.tc];
+
+    if (target) {
+      if (color === 'w') ng.capturedW.push(target);
+      else ng.capturedB.push(target);
+    }
+
+    // En passant capture
+    if (m.epCapture) {
+      const capR = m.fr;
+      const capP = b[capR][m.tc];
+      if (capP) {
+        if (color === 'w') ng.capturedW.push(capP);
+        else ng.capturedB.push(capP);
+      }
+      b[capR][m.tc] = null;
+    }
+
+    b[m.tr][m.tc] = m.promo ? (color + m.promo) : piece;
+    b[m.fr][m.fc] = null;
+
+    // Castling rook move
+    if (m.castle === 'K') {
+      b[m.fr][5] = b[m.fr][7];
+      b[m.fr][7] = null;
+    } else if (m.castle === 'Q') {
+      b[m.fr][3] = b[m.fr][0];
+      b[m.fr][0] = null;
+    }
+
+    // Update castling rights
+    if (type === 'K') {
+      if (color === 'w') { ng.castle.wK = false; ng.castle.wQ = false; }
+      else { ng.castle.bK = false; ng.castle.bQ = false; }
+    }
+    if (m.fr === 7 && m.fc === 0 || m.tr === 7 && m.tc === 0) ng.castle.wQ = false;
+    if (m.fr === 7 && m.fc === 7 || m.tr === 7 && m.tc === 7) ng.castle.wK = false;
+    if (m.fr === 0 && m.fc === 0 || m.tr === 0 && m.tc === 0) ng.castle.bQ = false;
+    if (m.fr === 0 && m.fc === 7 || m.tr === 0 && m.tc === 7) ng.castle.bK = false;
+
+    // En passant square
+    if (type === 'P' && Math.abs(m.tr - m.fr) === 2) {
+      ng.ep = [(m.fr + m.tr) / 2, m.fc];
+    } else {
+      ng.ep = null;
+    }
+
+    ng.turn = color === 'w' ? 'b' : 'w';
+    ng.lastMove = { fr: m.fr, fc: m.fc, tr: m.tr, tc: m.tc };
+    return ng;
+  }
+
+  function generateLegalMoves(g, color = g.turn) {
+    const b = g.board;
+    const opp = color === 'w' ? 'b' : 'w';
+    const pseudo = [];
+
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const p = b[r][c];
+        if (!p || p[0] !== color) continue;
+        const t = p[1];
+        if (t === 'P') {
+          const dir = color === 'w' ? -1 : 1;
+          const startRow = color === 'w' ? 6 : 1;
+          const promoRow = color === 'w' ? 0 : 7;
+          const nr = r + dir;
+          if (inBounds(nr, c) && !b[nr][c]) {
+            if (nr === promoRow) pseudo.push({ fr: r, fc: c, tr: nr, tc: c, promo: 'Q' });
+            else pseudo.push({ fr: r, fc: c, tr: nr, tc: c });
+            const nr2 = r + dir * 2;
+            if (r === startRow && !b[nr2][c]) {
+              pseudo.push({ fr: r, fc: c, tr: nr2, tc: c });
+            }
+          }
+          for (const dc of [-1, 1]) {
+            const nc = c + dc;
+            if (!inBounds(nr, nc)) continue;
+            if (b[nr][nc] && b[nr][nc][0] === opp) {
+              if (nr === promoRow) pseudo.push({ fr: r, fc: c, tr: nr, tc: nc, promo: 'Q' });
+              else pseudo.push({ fr: r, fc: c, tr: nr, tc: nc });
+            } else if (g.ep && g.ep[0] === nr && g.ep[1] === nc) {
+              pseudo.push({ fr: r, fc: c, tr: nr, tc: nc, epCapture: true });
+            }
+          }
+        } else if (t === 'N') {
+          for (const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) {
+            const nr = r + dr, nc = c + dc;
+            if (inBounds(nr, nc) && (!b[nr][nc] || b[nr][nc][0] === opp)) {
+              pseudo.push({ fr: r, fc: c, tr: nr, tc: nc });
+            }
+          }
+        } else if (t === 'B' || t === 'R' || t === 'Q') {
+          const dirs = [];
+          if (t === 'B' || t === 'Q') dirs.push([-1,-1],[-1,1],[1,-1],[1,1]);
+          if (t === 'R' || t === 'Q') dirs.push([-1,0],[1,0],[0,-1],[0,1]);
+          for (const [dr, dc] of dirs) {
+            let nr = r + dr, nc = c + dc;
+            while (inBounds(nr, nc)) {
+              if (!b[nr][nc]) pseudo.push({ fr: r, fc: c, tr: nr, tc: nc });
+              else {
+                if (b[nr][nc][0] === opp) pseudo.push({ fr: r, fc: c, tr: nr, tc: nc });
+                break;
+              }
+              nr += dr; nc += dc;
+            }
+          }
+        } else if (t === 'K') {
+          for (let dr = -1; dr <= 1; dr++) {
+            for (let dc = -1; dc <= 1; dc++) {
+              if (!dr && !dc) continue;
+              const nr = r + dr, nc = c + dc;
+              if (inBounds(nr, nc) && (!b[nr][nc] || b[nr][nc][0] === opp)) {
+                pseudo.push({ fr: r, fc: c, tr: nr, tc: nc });
+              }
+            }
+          }
+          // Castling
+          const homeR = color === 'w' ? 7 : 0;
+          if (r === homeR && c === 4 && !isSquareAttacked(b, homeR, 4, opp)) {
+            const canK = color === 'w' ? g.castle.wK : g.castle.bK;
+            const canQ = color === 'w' ? g.castle.wQ : g.castle.bQ;
+            if (canK && !b[homeR][5] && !b[homeR][6] && b[homeR][7] === color + 'R' &&
+                !isSquareAttacked(b, homeR, 5, opp) && !isSquareAttacked(b, homeR, 6, opp)) {
+              pseudo.push({ fr: homeR, fc: 4, tr: homeR, tc: 6, castle: 'K' });
+            }
+            if (canQ && !b[homeR][3] && !b[homeR][2] && !b[homeR][1] && b[homeR][0] === color + 'R' &&
+                !isSquareAttacked(b, homeR, 3, opp) && !isSquareAttacked(b, homeR, 2, opp)) {
+              pseudo.push({ fr: homeR, fc: 4, tr: homeR, tc: 2, castle: 'Q' });
+            }
+          }
+        }
+      }
+    }
+
+    return pseudo.filter(m => {
+      const next = applyChessMove(g, m);
+      return !isInCheck(next.board, color);
+    });
+  }
+
+  function evalChessBoard(g) {
+    let score = 0;
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const p = g.board[r][c];
+        if (!p) continue;
+        const sign = p[0] === 'w' ? 1 : -1;
+        let v = PIECE_VAL[p[1]] || 0;
+        // Center control bonus
+        const centerDist = Math.abs(3.5 - r) + Math.abs(3.5 - c);
+        if (p[1] !== 'K') v += Math.round((7 - centerDist) * 6);
+        if (p[1] === 'P') v += (p[0] === 'w' ? (6 - r) : (r - 1)) * 12;
+        score += sign * v;
+      }
+    }
+    return score;
+  }
+
+  function pickChessMove(g, diff, forColor = 'b') {
+    const moves = generateLegalMoves(g, forColor);
+    if (!moves.length) return null;
+
+    if (diff === 'easy') {
+      // Friendly beginner: 35% prefers capture, otherwise playful random move
+      const caps = moves.filter(m => g.board[m.tr][m.tc]);
+      if (caps.length && Math.random() < 0.35) {
+        return caps[Math.floor(Math.random() * caps.length)];
+      }
+      return moves[Math.floor(Math.random() * moves.length)];
+    }
+
+    const maximizing = forColor === 'w';
+    const depth = diff === 'hard' ? 2 : 1;
+
+    function minimax(node, d, alpha, beta, maxing) {
+      const legal = generateLegalMoves(node, node.turn);
+      if (d === 0 || legal.length === 0) {
+        if (legal.length === 0) {
+          if (isInCheck(node.board, node.turn)) return node.turn === 'w' ? -99999 - d : 99999 + d;
+          return 0;
+        }
+        return evalChessBoard(node);
+      }
+      // Order captures first for faster alpha-beta
+      legal.sort((a, b) => (node.board[b.tr][b.tc] ? 1 : 0) - (node.board[a.tr][a.tc] ? 1 : 0));
+      if (maxing) {
+        let best = -Infinity;
+        for (const m of legal) {
+          const val = minimax(applyChessMove(node, m), d - 1, alpha, beta, false);
+          if (val > best) best = val;
+          if (best > alpha) alpha = best;
+          if (beta <= alpha) break;
+        }
+        return best;
+      } else {
+        let best = Infinity;
+        for (const m of legal) {
+          const val = minimax(applyChessMove(node, m), d - 1, alpha, beta, true);
+          if (val < best) best = val;
+          if (best < beta) beta = best;
+          if (beta <= alpha) break;
+        }
+        return best;
+      }
+    }
+
+    let bestMove = moves[0];
+    let bestScore = maximizing ? -Infinity : Infinity;
+    for (const m of moves) {
+      const next = applyChessMove(g, m);
+      const s = minimax(next, depth - 1, -Infinity, Infinity, !maximizing) + (Math.random() * 8 - 4);
+      if (maximizing ? s > bestScore : s < bestScore) {
+        bestScore = s;
+        bestMove = m;
+      }
+    }
+    return bestMove;
+  }
+
+  function renderChessGame(root) {
+    let diff = 'easy';
+    let game = makeInitialChess();
+    let history = [];
+    let selected = null;
+    let hintMove = null;
+    let aiThinking = false;
+    let statusMsg = 'Tu turno: toca una pieza blanca para ver a dónde puede ir.';
+    let aiTimer = null;
+
+    cleanupCurrentGame = () => { if (aiTimer) clearTimeout(aiTimer); };
+
+    function reset() {
+      if (aiTimer) clearTimeout(aiTimer);
+      game = makeInitialChess();
+      history = [];
+      selected = null;
+      hintMove = null;
+      aiThinking = false;
+      statusMsg = 'Tu turno: toca una pieza blanca.';
+      draw();
+    }
+
+    function showHelp() {
+      openModal(`
+        <h2 class="text-xl font-black mb-2">♟️ Cómo jugar Ajedrez Júnior</h2>
+        <p class="text-[15px] text-[#42557D] mb-3">Toca una pieza blanca para ver sus casillas válidas y luego toca el punto para moverla. ¡Atrapa al Rey enemigo!</p>
+        <div class="grid grid-cols-2 gap-2 text-sm mb-4">
+          <div class="bg-[#EAF4FF] p-2 rounded-xl"><strong>♙ Peón:</strong> Avanza 1 (o 2 al salir) y captura en diagonal.</div>
+          <div class="bg-[#EAF4FF] p-2 rounded-xl"><strong>♖ Torre:</strong> Se mueve en línea recta.</div>
+          <div class="bg-[#EAF4FF] p-2 rounded-xl"><strong>♘ Caballo:</strong> Salta en forma de "L".</div>
+          <div class="bg-[#EAF4FF] p-2 rounded-xl"><strong>♗ Alfil:</strong> Se mueve en diagonal.</div>
+          <div class="bg-[#EAF4FF] p-2 rounded-xl"><strong>♕ Reina:</strong> Recto y diagonal (¡súper fuerte!).</div>
+          <div class="bg-[#EAF4FF] p-2 rounded-xl"><strong>♔ Rey:</strong> 1 paso en cualquier dirección.</div>
+        </div>
+        <button id="ch-ok" type="button" class="toy-btn w-full h-12 rounded-2xl bg-[#7C3AED] text-white font-extrabold border-b-4 border-[#5B21B6]">¡Entendido!</button>
+      `);
+      document.getElementById('ch-ok').onclick = closeModal;
+    }
+
+    function checkEnd() {
+      const legal = generateLegalMoves(game, game.turn);
+      const inChk = isInCheck(game.board, game.turn);
+      if (legal.length === 0) {
+        if (inChk) {
+          const playerWon = game.turn === 'b';
+          if (playerWon) {
+            state.best.chessWins += 1;
+            const stars = diff === 'hard' ? 3 : diff === 'med' ? 3 : 2;
+            addStars(stars, 'chess_win');
+            showVictoryModal({
+              emoji: '👑',
+              title: '¡Jaque Mate!',
+              subtitle: '¡Jugaste increíble y venciste al robot!',
+              starsEarned: stars,
+              onReplay: reset,
+            });
+          } else {
+            addStars(1);
+            showVictoryModal({
+              emoji: '🤖',
+              title: '¡Buen intento!',
+              subtitle: 'El robot hizo jaque mate, pero ganaste 1 estrella por practicar.',
+              starsEarned: 1,
+              onReplay: reset,
+            });
+          }
+        } else {
+          addStars(2);
+          showVictoryModal({
+            emoji: '🤝',
+            title: '¡Tablas!',
+            subtitle: 'Empate por rey ahogado. ¡Muy peleado!',
+            starsEarned: 2,
+            onReplay: reset,
+          });
+        }
+        return true;
+      }
+      if (inChk) {
+        SoundFX.play('check');
+        statusMsg = game.turn === 'w' ? '⚠️ ¡Tu Rey está en jaque! Protégelo.' : '⚡ ¡Jaque al robot!';
+      }
+      return false;
+    }
+
+    function triggerAI() {
+      aiThinking = true;
+      statusMsg = '🤖 El robot está pensando...';
+      draw();
+      aiTimer = setTimeout(() => {
+        const move = pickChessMove(game, diff, 'b');
+        aiThinking = false;
+        if (!move) { checkEnd(); draw(); return; }
+        const wasCapture = !!game.board[move.tr][move.tc] || move.epCapture;
+        game = applyChessMove(game, move);
+        SoundFX.play(wasCapture ? 'capture' : 'move');
+        statusMsg = 'Tu turno: elige tu siguiente jugada.';
+        if (!checkEnd()) draw();
+      }, 420);
+    }
+
+    function onSquareTap(r, c) {
+      if (aiThinking || game.turn !== 'w') return;
+      hintMove = null;
+      const legalAll = generateLegalMoves(game, 'w');
+      const piece = game.board[r][c];
+
+      if (selected) {
+        const chosen = legalAll.find(m => m.fr === selected[0] && m.fc === selected[1] && m.tr === r && m.tc === c);
+        if (chosen) {
+          history.push(cloneChess(game));
+          const wasCap = !!game.board[r][c] || chosen.epCapture;
+          game = applyChessMove(game, chosen);
+          selected = null;
+          SoundFX.play(wasCap ? 'capture' : 'move');
+          if (!checkEnd()) {
+            triggerAI();
+          } else {
+            draw();
+          }
+          return;
+        }
+      }
+
+      if (piece && piece[0] === 'w') {
+        selected = [r, c];
+        SoundFX.play('tap');
+        const movesForPiece = legalAll.filter(m => m.fr === r && m.fc === c);
+        statusMsg = movesForPiece.length
+          ? `Pieza lista: ${movesForPiece.length} jugada${movesForPiece.length > 1 ? 's' : ''} posible${movesForPiece.length > 1 ? 's' : ''}.`
+          : 'Esa pieza no puede moverse ahora. Prueba con otra.';
+        draw();
+      } else {
+        selected = null;
+        draw();
+      }
+    }
+
+    function draw() {
+      const legalForSelected = selected
+        ? generateLegalMoves(game, 'w').filter(m => m.fr === selected[0] && m.fc === selected[1])
+        : [];
+      const wKingInCheck = isInCheck(game.board, 'w') ? findKing(game.board, 'w') : null;
+      const bKingInCheck = isInCheck(game.board, 'b') ? findKing(game.board, 'b') : null;
+
+      let cellsHtml = '';
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const isLight = (r + c) % 2 === 0;
+          const p = game.board[r][c];
+          const isSel = selected && selected[0] === r && selected[1] === c;
+          const moveTarget = legalForSelected.find(m => m.tr === r && m.tc === c);
+          const isLast = game.lastMove && ((game.lastMove.fr === r && game.lastMove.fc === c) || (game.lastMove.tr === r && game.lastMove.tc === c));
+          const isHint = hintMove && ((hintMove.fr === r && hintMove.fc === c) || (hintMove.tr === r && hintMove.tc === c));
+          const isChkSq = (wKingInCheck && wKingInCheck[0] === r && wKingInCheck[1] === c) ||
+                          (bKingInCheck && bKingInCheck[0] === r && bKingInCheck[1] === c);
+
+          let bg = isLight ? '#F7EFE2' : '#7CA777';
+          if (isLast) bg = isLight ? '#FDE68A' : '#B8C964';
+          if (isSel) bg = '#60A5FA';
+          if (isHint) bg = '#C4B5FD';
+          if (isChkSq) bg = '#FCA5A5';
+
+          const pieceHtml = p
+            ? `<span class="text-[28px] sm:text-[32px] leading-none select-none ${p[0] === 'w' ? 'chess-piece-w' : 'chess-piece-b'}">${CHESS_GLYPHS[p]}</span>`
+            : '';
+
+          const dotHtml = moveTarget
+            ? (p || moveTarget.epCapture
+                ? `<span class="absolute inset-1 rounded-full border-4 border-[#132347]/70 pointer-events-none"></span>`
+                : `<span class="w-3.5 h-3.5 rounded-full bg-[#132347]/45 pointer-events-none"></span>`)
+            : '';
+
+          const labelSq = `${'abcdefgh'[c]}${8 - r}${p ? ' ' + p : ''}`;
+          cellsHtml += `
+            <button type="button" data-sq="${r},${c}" aria-label="Casilla ${labelSq}"
+              class="relative aspect-square flex items-center justify-center p-0 border-0 focus-visible:z-10"
+              style="background:${bg}">
+              ${pieceHtml}
+              ${dotHtml}
+            </button>
+          `;
+        }
+      }
+
+      root.innerHTML = `
+        ${renderGameHud({ title: 'Ajedrez Júnior', emoji: '♟️' })}
+        <main class="flex-1 flex flex-col">
+          ${renderDifficultyBar(diff)}
+
+          <div class="bg-white border-2 border-[#132347] rounded-2xl px-3 py-2 mb-2 text-[14px] font-bold flex items-center justify-between gap-2">
+            <span>${statusMsg}</span>
+            ${aiThinking ? '<span class="animate-pulse">⏳</span>' : ''}
+          </div>
+
+          <!-- Captured by player -->
+          <div class="flex items-center justify-between text-xs font-bold text-[#42557D] mb-1 px-1 min-h-[22px]">
+            <span>🤖 Robot (${diff === 'easy' ? 'Explorador' : diff === 'med' ? 'Aventurero' : 'Maestro'})</span>
+            <span class="text-base leading-none">${game.capturedB.map(p => CHESS_GLYPHS[p]).join('')}</span>
+          </div>
+
+          <!-- 8x8 Chessboard -->
+          <div class="w-full max-w-[396px] mx-auto rounded-2xl overflow-hidden border-4 border-[#132347] shadow-[0_6px_0_#132347] grid grid-cols-8">
+            ${cellsHtml}
+          </div>
+
+          <!-- Captured by white -->
+          <div class="flex items-center justify-between text-xs font-bold text-[#42557D] mt-1.5 px-1 min-h-[22px]">
+            <span>${getCurrentAvatar().emoji} Tú (Blancas)</span>
+            <span class="text-base leading-none">${game.capturedW.map(p => CHESS_GLYPHS[p]).join('')}</span>
+          </div>
+
+          <!-- Action buttons -->
+          <div class="grid grid-cols-2 gap-2.5 mt-3">
+            <button id="ch-undo" type="button" ${history.length === 0 || aiThinking ? 'disabled' : ''}
+              class="toy-btn h-13 py-3 rounded-2xl bg-white border-2 border-[#132347] shadow-[0_4px_0_#132347] font-extrabold text-[16px] disabled:opacity-45">
+              ↩️ Deshacer
+            </button>
+            <button id="ch-hint" type="button" ${aiThinking || game.turn !== 'w' ? 'disabled' : ''}
+              class="toy-btn h-13 py-3 rounded-2xl bg-[#FFB703] border-2 border-[#132347] shadow-[0_4px_0_#132347] font-extrabold text-[16px] disabled:opacity-45">
+              💡 Pista
+            </button>
+          </div>
+        </main>
+      `;
+
+      bindGameHud({ onHelp: showHelp, onRestart: reset });
+      root.querySelectorAll('[data-diff]').forEach(btn => {
+        btn.onclick = () => {
+          diff = btn.dataset.diff;
+          SoundFX.play('tap');
+          reset();
+        };
+      });
+      root.querySelectorAll('[data-sq]').forEach(btn => {
+        btn.onclick = () => {
+          const [r, c] = btn.dataset.sq.split(',').map(Number);
+          onSquareTap(r, c);
+        };
+      });
+      document.getElementById('ch-undo').onclick = () => {
+        if (!history.length || aiThinking) return;
+        game = history.pop();
+        selected = null;
+        hintMove = null;
+        SoundFX.play('tap');
+        statusMsg = 'Jugada deshecha. ¡Intenta otra idea!';
+        draw();
+      };
+      document.getElementById('ch-hint').onclick = () => {
+        if (aiThinking || game.turn !== 'w') return;
+        hintMove = pickChessMove(game, 'med', 'w');
+        if (hintMove) {
+          selected = [hintMove.fr, hintMove.fc];
+          SoundFX.play('hint');
+          statusMsg = '💡 Mira las casillas moradas: ¡esa es una gran jugada!';
+          draw();
+        }
+      };
+    }
+
+    draw();
+  }
+
+  /* =========================================================================
+   * 7. GAME 2: CAMINO MÁGICO (BFS-VERIFIED SOKOBAN LOGIC PUZZLES + SOLVER HINT)
+   * ========================================================================= */
+  // All 9 levels verified solvable by BFS solver, ordered strictly by minimum moves!
+  const LOGIC_LEVELS = [
+    // Explorador (0..2)
+    { diff: 'easy', name: 'Primer Empujón', par: 2, grid: [
+      '#######',
+      '#     #',
+      '# @$ .#',
+      '#     #',
+      '#######',
+    ]},
+    { diff: 'easy', name: 'Dos Estrellas', par: 4, grid: [
+      '#######',
+      '#  .  #',
+      '#  $  #',
+      '# @$ .#',
+      '#     #',
+      '#######',
+    ]},
+    { diff: 'easy', name: 'El Muro Central', par: 6, grid: [
+      '########',
+      '#  . . #',
+      '#  $#$ #',
+      '#   @  #',
+      '#      #',
+      '########',
+    ]},
+    // Aventurero (3..5)
+    { diff: 'med', name: 'Cruce Espacial', par: 7, grid: [
+      '#########',
+      '#  . .  #',
+      '# #$#$# #',
+      '#  @ $ .#',
+      '#  #    #',
+      '#       #',
+      '#########',
+    ]},
+    { diff: 'med', name: 'Sala Gemela', par: 8, grid: [
+      '########',
+      '#  ..  #',
+      '# #$$# #',
+      '#  @   #',
+      '#  $ . #',
+      '#      #',
+      '########',
+    ]},
+    { diff: 'med', name: 'Tres en Fila', par: 11, grid: [
+      '########',
+      '# . . .#',
+      '#  $$$ #',
+      '#   @  #',
+      '#      #',
+      '########',
+    ]},
+    // Maestro (6..8)
+    { diff: 'hard', name: 'Bóveda Secreta', par: 15, grid: [
+      '########',
+      '#  #.. #',
+      '# @$ $.#',
+      '#  # $ #',
+      '#      #',
+      '########',
+    ]},
+    { diff: 'hard', name: 'Pasillo Mágico', par: 16, grid: [
+      '########',
+      '#  #   #',
+      '# @$ . #',
+      '#  $#. #',
+      '#      #',
+      '########',
+    ]},
+    { diff: 'hard', name: 'Gran Laberinto', par: 29, grid: [
+      '########',
+      '#   .  #',
+      '# #$#$ #',
+      '# . @ .#',
+      '#  $   #',
+      '#      #',
+      '########',
+    ]},
+  ];
+
+  function parseLogicLevel(idx) {
+    const lv = LOGIC_LEVELS[idx];
+    const walls = new Set();
+    const goals = new Set();
+    const boxes = new Set();
+    let player = [0, 0];
+    const rows = lv.grid.length;
+    const cols = lv.grid[0].length;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const ch = lv.grid[r][c];
+        const k = `${r},${c}`;
+        if (ch === '#') walls.add(k);
+        else if (ch === '.') goals.add(k);
+        else if (ch === '$') boxes.add(k);
+        else if (ch === '@') player = [r, c];
+        else if (ch === '*') { boxes.add(k); goals.add(k); }
+      }
+    }
+    return { rows, cols, walls, goals, boxes, player, moves: 0 };
+  }
+
+  function solveNextLogicDir(st) {
+    const goalKey = [...st.goals].sort().join('|');
+    const encode = (p, bxs) => `${p[0]},${p[1]};${[...bxs].sort().join('|')}`;
+    const startKey = encode(st.player, st.boxes);
+    const dirs = [
+      { dr: -1, dc: 0, label: '⬆️ Arriba' },
+      { dr: 1, dc: 0, label: '⬇️ Abajo' },
+      { dr: 0, dc: -1, label: '⬅️ Izquierda' },
+      { dr: 0, dc: 1, label: '➡️ Derecha' },
+    ];
+    const q = [{ p: st.player, bxs: new Set(st.boxes), first: null }];
+    const seen = new Set([startKey]);
+    let head = 0;
+    while (head < q.length && seen.size < 25000) {
+      const cur = q[head++];
+      if ([...cur.bxs].sort().join('|') === goalKey) return cur.first;
+      for (const d of dirs) {
+        const nr = cur.p[0] + d.dr, nc = cur.p[1] + d.dc;
+        const nk = `${nr},${nc}`;
+        if (st.walls.has(nk)) continue;
+        let nbxs = cur.bxs;
+        if (cur.bxs.has(nk)) {
+          const br = nr + d.dr, bc = nc + d.dc;
+          const bk = `${br},${bc}`;
+          if (st.walls.has(bk) || cur.bxs.has(bk)) continue;
+          nbxs = new Set(cur.bxs);
+          nbxs.delete(nk);
+          nbxs.add(bk);
+        }
+        const ek = encode([nr, nc], nbxs);
+        if (!seen.has(ek)) {
+          seen.add(ek);
+          q.push({ p: [nr, nc], bxs: nbxs, first: cur.first || d });
+        }
+      }
+    }
+    return null;
+  }
+
+  function hasCornerDeadlock(st) {
+    for (const bk of st.boxes) {
+      if (st.goals.has(bk)) continue;
+      const [r, c] = bk.split(',').map(Number);
+      const up = st.walls.has(`${r - 1},${c}`);
+      const dn = st.walls.has(`${r + 1},${c}`);
+      const lf = st.walls.has(`${r},${c - 1}`);
+      const rt = st.walls.has(`${r},${c + 1}`);
+      if ((up || dn) && (lf || rt)) return true;
+    }
+    return false;
+  }
+
+  function renderLogicGame(root) {
+    let diff = 'easy';
+    let levelIdx = 0;
+    let st = parseLogicLevel(levelIdx);
+    let undoStack = [];
+    let hintText = '';
+    let deadWarn = false;
+    let touchStart = null;
+
+    function indicesForDiff(d) {
+      return LOGIC_LEVELS.map((l, i) => (l.diff === d ? i : -1)).filter(i => i >= 0);
+    }
+
+    function loadLevel(idx) {
+      levelIdx = idx;
+      diff = LOGIC_LEVELS[idx].diff;
+      st = parseLogicLevel(idx);
+      undoStack = [];
+      hintText = '';
+      deadWarn = false;
+      draw();
+    }
+
+    function step(dr, dc) {
+      const nr = st.player[0] + dr;
+      const nc = st.player[1] + dc;
+      const nk = `${nr},${nc}`;
+      if (st.walls.has(nk)) { SoundFX.play('error'); return; }
+
+      const snap = { player: [...st.player], boxes: new Set(st.boxes), moves: st.moves };
+      let pushed = false;
+      if (st.boxes.has(nk)) {
+        const br = nr + dr, bc = nc + dc;
+        const bk = `${br},${bc}`;
+        if (st.walls.has(bk) || st.boxes.has(bk)) { SoundFX.play('error'); return; }
+        st.boxes.delete(nk);
+        st.boxes.add(bk);
+        pushed = true;
+      }
+      undoStack.push(snap);
+      st.player = [nr, nc];
+      st.moves += 1;
+      hintText = '';
+      deadWarn = hasCornerDeadlock(st);
+      SoundFX.play(pushed ? 'push' : 'move');
+
+      // Check win
+      const won = [...st.goals].every(g => st.boxes.has(g));
+      draw();
+      if (won) {
+        if (!state.best.logicSolved.includes(levelIdx)) {
+          state.best.logicSolved.push(levelIdx);
+        }
+        const par = LOGIC_LEVELS[levelIdx].par;
+        const stars = st.moves <= par + 2 ? 3 : st.moves <= par + 8 ? 2 : 1;
+        const medal = state.best.logicSolved.length >= 3 ? 'logic_3' : null;
+        addStars(stars, medal);
+        const hasNext = levelIdx + 1 < LOGIC_LEVELS.length;
+        showVictoryModal({
+          emoji: '🧩',
+          title: '¡Nivel resuelto!',
+          subtitle: `Completaste "${LOGIC_LEVELS[levelIdx].name}" en ${st.moves} pasos.`,
+          starsEarned: stars,
+          onReplay: () => loadLevel(levelIdx),
+          onNext: hasNext ? () => loadLevel(levelIdx + 1) : null,
+        });
+      }
+    }
+
+    function undo() {
+      if (!undoStack.length) return;
+      const prev = undoStack.pop();
+      st.player = prev.player;
+      st.boxes = prev.boxes;
+      st.moves = prev.moves;
+      deadWarn = hasCornerDeadlock(st);
+      hintText = '';
+      SoundFX.play('tap');
+      draw();
+    }
+
+    function onKey(e) {
+      if (!modalRoot.classList.contains('hidden')) return;
+      if (e.key === 'ArrowUp' || e.key === 'w') { e.preventDefault(); step(-1, 0); }
+      else if (e.key === 'ArrowDown' || e.key === 's') { e.preventDefault(); step(1, 0); }
+      else if (e.key === 'ArrowLeft' || e.key === 'a') { e.preventDefault(); step(0, -1); }
+      else if (e.key === 'ArrowRight' || e.key === 'd') { e.preventDefault(); step(0, 1); }
+      else if (e.key === 'z' || e.key === 'Backspace') { undo(); }
+    }
+    document.addEventListener('keydown', onKey);
+    cleanupCurrentGame = () => document.removeEventListener('keydown', onKey);
+
+    function showHelp() {
+      openModal(`
+        <h2 class="text-xl font-black mb-2">🧩 Cómo jugar Camino Mágico</h2>
+        <p class="text-[16px] text-[#42557D] mb-3">Empuja todas las <strong>cajas 📦</strong> sobre las <strong>plataformas estrella ⭐</strong>.</p>
+        <ul class="text-sm space-y-1.5 mb-4 text-[#132347]">
+          <li>• Solo puedes <strong>empujar</strong> (no jalar) una caja a la vez.</li>
+          <li>• Usa las <strong>flechas grandes</strong> o desliza el dedo sobre el tablero.</li>
+          <li>• Si una caja se queda en una esquina, toca <strong>Deshacer</strong>.</li>
+        </ul>
+        <button id="lg-ok" type="button" class="toy-btn w-full h-12 rounded-2xl bg-[#10B981] text-white font-extrabold border-b-4 border-[#047857]">¡A resolver!</button>
+      `);
+      document.getElementById('lg-ok').onclick = closeModal;
+    }
+
+    function draw() {
+      const lv = LOGIC_LEVELS[levelIdx];
+      const groupIndices = indicesForDiff(diff);
+      const cellPx = Math.floor(Math.min(350 / st.cols, 46));
+
+      let gridHtml = '';
+      for (let r = 0; r < st.rows; r++) {
+        for (let c = 0; c < st.cols; c++) {
+          const k = `${r},${c}`;
+          const isWall = st.walls.has(k);
+          const isGoal = st.goals.has(k);
+          const isBox = st.boxes.has(k);
+          const isPlayer = st.player[0] === r && st.player[1] === c;
+
+          let bg = '#F8FAFC';
+          let inner = '';
+          if (isWall) {
+            bg = '#334155';
+            inner = `<span class="w-full h-full rounded-md bg-[#475569] border-b-4 border-[#1E293B] block"></span>`;
+          } else if (isBox && isGoal) {
+            bg = '#FEF3C7';
+            inner = `<span class="w-[86%] h-[86%] rounded-xl bg-[#FFB703] border-2 border-[#132347] flex items-center justify-center text-xl shadow-sm">✅</span>`;
+          } else if (isBox) {
+            bg = '#EFF6FF';
+            inner = `<span class="w-[86%] h-[86%] rounded-xl bg-[#D97706] border-2 border-[#132347] flex items-center justify-center text-xl shadow-sm">📦</span>`;
+          } else if (isPlayer) {
+            bg = isGoal ? '#FEF3C7' : '#EFF6FF';
+            inner = `<span class="text-2xl leading-none">${getCurrentAvatar().emoji}</span>`;
+          } else if (isGoal) {
+            bg = '#FEF9C3';
+            inner = `<span class="w-7 h-7 rounded-full border-2 border-dashed border-[#D98A00] flex items-center justify-center text-sm">⭐</span>`;
+          }
+
+          gridHtml += `<div class="flex items-center justify-center" style="width:${cellPx}px;height:${cellPx}px;background:${bg}">${inner}</div>`;
+        }
+      }
+
+      root.innerHTML = `
+        ${renderGameHud({ title: 'Camino Mágico', emoji: '🧩' })}
+        <main class="flex-1 flex flex-col">
+          ${renderDifficultyBar(diff)}
+
+          <!-- Level selector pills -->
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <div class="flex gap-1.5">
+              ${groupIndices.map((gi, n) => `
+                <button type="button" data-lv="${gi}"
+                  class="toy-btn h-10 px-3 rounded-xl border-2 font-extrabold text-sm ${gi === levelIdx
+                    ? 'bg-[#10B981] text-white border-[#132347]'
+                    : 'bg-white text-[#132347] border-[#132347]'}">
+                  Niv ${n + 1} ${state.best.logicSolved.includes(gi) ? '✓' : ''}
+                </button>
+              `).join('')}
+            </div>
+            <div class="font-extrabold text-sm bg-white border-2 border-[#132347] rounded-xl px-3 h-10 flex items-center tabular-nums">
+              Pasos: ${st.moves}
+            </div>
+          </div>
+
+          ${deadWarn
+            ? `<div class="bg-[#FEE2E2] border-2 border-[#EF4444] text-[#991B1B] rounded-2xl px-3 py-2 mb-2 text-sm font-bold">⚠️ Una caja quedó en una esquina. Toca <strong>Deshacer</strong>.</div>`
+            : hintText
+              ? `<div class="bg-[#FEF3C7] border-2 border-[#D98A00] rounded-2xl px-3 py-2 mb-2 text-sm font-bold">💡 Pista óptima: muévete hacia <strong>${hintText}</strong></div>`
+              : `<div class="bg-white border-2 border-[#132347] rounded-2xl px-3 py-1.5 mb-2 text-sm font-bold text-[#42557D]">${lv.name} — Empuja las cajas a las ⭐</div>`}
+
+          <!-- Board -->
+          <div id="logic-board" class="mx-auto my-1 rounded-2xl overflow-hidden border-4 border-[#132347] shadow-[0_6px_0_#132347] bg-[#334155] touch-none"
+            style="display:grid;grid-template-columns:repeat(${st.cols}, ${cellPx}px);">
+            ${gridHtml}
+          </div>
+
+          <!-- Mobile D-Pad + Actions -->
+          <div class="mt-3 flex items-center justify-between gap-3 px-1">
+            <div class="flex flex-col gap-2 w-32">
+              <button id="lg-undo" type="button" ${undoStack.length === 0 ? 'disabled' : ''}
+                class="toy-btn h-12 rounded-2xl bg-white border-2 border-[#132347] shadow-[0_3px_0_#132347] font-extrabold text-sm disabled:opacity-45">↩️ Deshacer</button>
+              <button id="lg-hint" type="button"
+                class="toy-btn h-12 rounded-2xl bg-[#FFB703] border-2 border-[#132347] shadow-[0_3px_0_#132347] font-extrabold text-sm">💡 Pista</button>
+            </div>
+
+            <div class="grid grid-cols-3 gap-1.5 w-[184px]" aria-label="Controles de dirección">
+              <div></div>
+              <button id="dp-u" type="button" aria-label="Arriba" class="toy-btn h-14 rounded-2xl bg-[#2563EB] text-white text-2xl font-black border-b-4 border-[#1D4ED8]">▲</button>
+              <div></div>
+              <button id="dp-l" type="button" aria-label="Izquierda" class="toy-btn h-14 rounded-2xl bg-[#2563EB] text-white text-2xl font-black border-b-4 border-[#1D4ED8]">◀</button>
+              <button id="dp-d" type="button" aria-label="Abajo" class="toy-btn h-14 rounded-2xl bg-[#2563EB] text-white text-2xl font-black border-b-4 border-[#1D4ED8]">▼</button>
+              <button id="dp-r" type="button" aria-label="Derecha" class="toy-btn h-14 rounded-2xl bg-[#2563EB] text-white text-2xl font-black border-b-4 border-[#1D4ED8]">▶</button>
+            </div>
+          </div>
+        </main>
+      `;
+
+      bindGameHud({ onHelp: showHelp, onRestart: () => loadLevel(levelIdx) });
+      root.querySelectorAll('[data-diff]').forEach(btn => {
+        btn.onclick = () => {
+          const list = indicesForDiff(btn.dataset.diff);
+          SoundFX.play('tap');
+          loadLevel(list[0]);
+        };
+      });
+      root.querySelectorAll('[data-lv]').forEach(btn => {
+        btn.onclick = () => { SoundFX.play('tap'); loadLevel(Number(btn.dataset.lv)); };
+      });
+      document.getElementById('dp-u').onclick = () => step(-1, 0);
+      document.getElementById('dp-d').onclick = () => step(1, 0);
+      document.getElementById('dp-l').onclick = () => step(0, -1);
+      document.getElementById('dp-r').onclick = () => step(0, 1);
+      document.getElementById('lg-undo').onclick = undo;
+      document.getElementById('lg-hint').onclick = () => {
+        const dir = solveNextLogicDir(st);
+        if (dir) {
+          SoundFX.play('hint');
+          hintText = dir.label;
+        } else {
+          SoundFX.play('error');
+          deadWarn = true;
+        }
+        draw();
+      };
+
+      // Swipe support on board
+      const brd = document.getElementById('logic-board');
+      brd.addEventListener('touchstart', (e) => {
+        const t = e.touches[0];
+        touchStart = { x: t.clientX, y: t.clientY };
+      }, { passive: true });
+      brd.addEventListener('touchend', (e) => {
+        if (!touchStart) return;
+        const t = e.changedTouches[0];
+        const dx = t.clientX - touchStart.x;
+        const dy = t.clientY - touchStart.y;
+        touchStart = null;
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+        if (Math.abs(dx) > Math.abs(dy)) step(0, dx > 0 ? 1 : -1);
+        else step(dy > 0 ? 1 : -1, 0);
+      }, { passive: true });
+    }
+
+    draw();
+  }
+
+  /* =========================================================================
+   * 8. GAME 3: PAREJAS ESPACIALES (COLORBLIND-SAFE MEMORY MATCH)
+   * ========================================================================= */
+  const MEMORY_ITEMS = [
+    { id: 'rocket', emoji: '🚀', label: 'Cohete', bg: '#DBEAFE' },
+    { id: 'saturn', emoji: '🪐', label: 'Saturno', bg: '#FEF3C7' },
+    { id: 'alien', emoji: '👾', label: 'Alien', bg: '#EDE9FE' },
+    { id: 'comet', emoji: '☄️', label: 'Cometa', bg: '#FFE4E6' },
+    { id: 'moon', emoji: '🌙', label: 'Luna', bg: '#E0F2FE' },
+    { id: 'star', emoji: '🌟', label: 'Estrella', bg: '#FEF9C3' },
+    { id: 'ufo', emoji: '🛸', label: 'Ovni', bg: '#DCFCE7' },
+    { id: 'earth', emoji: '🌍', label: 'Tierra', bg: '#CCFBF1' },
+    { id: 'sun', emoji: '☀️', label: 'Sol', bg: '#FFEDD5' },
+    { id: 'telescope', emoji: '🔭', label: 'Lente', bg: '#FCE7F3' },
+  ];
+
+  function renderMemoryGame(root) {
+    let diff = 'easy'; // easy: 6 pairs (3x4), med: 8 pairs (4x4), hard: 10 pairs (4x5)
+    let cards = [];
+    let openIds = [];
+    let lock = false;
+    let tries = 0;
+    let combo = 0;
+    let missesInRow = 0;
+    let peeking = false;
+    let timers = [];
+
+    cleanupCurrentGame = () => { timers.forEach(clearTimeout); timers = []; };
+
+    function shuffle(arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function setup() {
+      timers.forEach(clearTimeout); timers = [];
+      const pairs = diff === 'easy' ? 6 : diff === 'med' ? 8 : 10;
+      const chosen = shuffle(MEMORY_ITEMS).slice(0, pairs);
+      cards = shuffle([...chosen, ...chosen]).map((item, idx) => ({
+        uid: idx, ...item, matched: false,
+      }));
+      openIds = [];
+      lock = false;
+      tries = 0;
+      combo = 0;
+      missesInRow = 0;
+      peeking = false;
+      draw();
+    }
+
+    function showHelp() {
+      openModal(`
+        <h2 class="text-xl font-black mb-2">🧠 Cómo jugar Parejas Espaciales</h2>
+        <p class="text-[16px] text-[#42557D] mb-4">Voltea 2 cartas por turno y encuentra todas las parejas iguales. ¡Cada carta tiene su propio dibujo y nombre para ayudarte a recordar!</p>
+        <button id="mm-ok" type="button" class="toy-btn w-full h-12 rounded-2xl bg-[#2563EB] text-white font-extrabold border-b-4 border-[#1D4ED8]">¡Vamos!</button>
+      `);
+      document.getElementById('mm-ok').onclick = closeModal;
+    }
+
+    function flipCard(uid) {
+      if (lock || peeking) return;
+      const card = cards.find(c => c.uid === uid);
+      if (!card || card.matched || openIds.includes(uid)) return;
+
+      SoundFX.play('tap');
+      openIds.push(uid);
+      draw();
+
+      if (openIds.length === 2) {
+        tries += 1;
+        lock = true;
+        const [c1, c2] = openIds.map(id => cards.find(c => c.uid === id));
+        if (c1.id === c2.id) {
+          c1.matched = true;
+          c2.matched = true;
+          combo += 1;
+          missesInRow = 0;
+          SoundFX.play('match', combo);
+          announce(`¡Pareja encontrada: ${c1.label}!`);
+          const t = setTimeout(() => {
+            openIds = [];
+            lock = false;
+            draw();
+            if (cards.every(c => c.matched)) {
+              const pairs = cards.length / 2;
+              const stars = tries <= pairs + 3 ? 3 : tries <= pairs + 7 ? 2 : 1;
+              addStars(stars, 'mem_win');
+              showVictoryModal({
+                emoji: '🧠',
+                title: '¡Memoria Brillante!',
+                subtitle: `Encontraste las ${pairs} parejas en ${tries} intentos.`,
+                starsEarned: stars,
+                onReplay: setup,
+              });
+            }
+          }, 340);
+          timers.push(t);
+        } else {
+          combo = 0;
+          missesInRow += 1;
+          const t = setTimeout(() => {
+            SoundFX.play('error');
+            openIds = [];
+            lock = false;
+            draw();
+          }, 760);
+          timers.push(t);
+        }
+      }
+    }
+
+    function doHintPeek() {
+      if (lock || peeking) return;
+      peeking = true;
+      missesInRow = 0;
+      SoundFX.play('hint');
+      draw();
+      const t = setTimeout(() => {
+        peeking = false;
+        draw();
+      }, 1300);
+      timers.push(t);
+    }
+
+    function draw() {
+      const cols = diff === 'easy' ? 3 : 4;
+      const matchedPairs = cards.filter(c => c.matched).length / 2;
+      const totalPairs = cards.length / 2;
+
+      root.innerHTML = `
+        ${renderGameHud({ title: 'Parejas Espaciales', emoji: '🧠' })}
+        <main class="flex-1 flex flex-col">
+          ${renderDifficultyBar(diff)}
+
+          <div class="flex items-center justify-between gap-2 mb-2.5 bg-white border-2 border-[#132347] rounded-2xl px-3.5 py-2 font-extrabold text-sm">
+            <span>Parejas: ${matchedPairs}/${totalPairs}</span>
+            <span class="tabular-nums">Intentos: ${tries}</span>
+            <span class="text-[#2563EB]">${combo >= 2 ? `🔥 Racha x${combo}` : '✨ Sin prisa'}</span>
+          </div>
+
+          <div class="grid gap-2.5 flex-1 content-start" style="grid-template-columns:repeat(${cols}, minmax(0, 1fr))">
+            ${cards.map(c => {
+              const isFlipped = peeking || c.matched || openIds.includes(c.uid);
+              return `
+                <button type="button" data-card="${c.uid}" aria-label="${isFlipped ? c.label : 'Carta oculta'}"
+                  class="mem-card-wrap aspect-[4/4.3] w-full p-0 bg-transparent border-0 ${isFlipped ? 'flipped' : ''} ${c.matched ? 'matched' : ''}">
+                  <div class="mem-card-inner">
+                    <div class="mem-face bg-[#2563EB] border-2 border-[#132347] shadow-[0_4px_0_#132347] text-white">
+                      <span class="text-2xl opacity-90" aria-hidden="true">✦</span>
+                    </div>
+                    <div class="mem-face mem-back border-2 ${c.matched ? 'border-[#10B981] ring-2 ring-[#10B981]/40' : 'border-[#132347]'} shadow-[0_4px_0_#132347]" style="background:${c.bg}">
+                      <span class="text-3xl leading-none" aria-hidden="true">${c.emoji}</span>
+                      <span class="text-[11px] font-black text-[#132347] mt-1">${c.label}</span>
+                    </div>
+                  </div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          ${missesInRow >= 3 ? `
+            <button id="mm-hint" type="button" class="toy-btn mt-3 w-full h-12 rounded-2xl bg-[#FFB703] border-2 border-[#132347] shadow-[0_4px_0_#132347] font-extrabold text-[15px]">
+              💡 Espiar 1 segundo (Pista)
+            </button>
+          ` : ''}
+        </main>
+      `;
+
+      bindGameHud({ onHelp: showHelp, onRestart: setup });
+      root.querySelectorAll('[data-diff]').forEach(btn => {
+        btn.onclick = () => { diff = btn.dataset.diff; SoundFX.play('tap'); setup(); };
+      });
+      root.querySelectorAll('[data-card]').forEach(btn => {
+        btn.onclick = () => flipCard(Number(btn.dataset.card));
+      });
+      const hb = document.getElementById('mm-hint');
+      if (hb) hb.onclick = doHintPeek;
+    }
+
+    setup();
+  }
+
+  /* =========================================================================
+   * 9. GAME 4: COHETE MATEMÁTICO (AGE 7+ ADAPTIVE MATH ADVENTURE)
+   * ========================================================================= */
+  function generateMathQuestion(diff) {
+    const rand = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
+    let text, answer, hint, visualDots = null;
+
+    if (diff === 'easy') {
+      // Ages 7-8: add/sub up to 20 with visual helper
+      if (Math.random() < 0.6) {
+        const a = rand(3, 12), b = rand(2, 9);
+        answer = a + b;
+        text = `${a} + ${b} = ?`;
+        hint = `Empieza en ${a} y suma ${b} paso a paso.`;
+        visualDots = { a, b, op: '+' };
+      } else {
+        const a = rand(8, 19), b = rand(2, Math.min(9, a - 1));
+        answer = a - b;
+        text = `${a} − ${b} = ?`;
+        hint = `Si tienes ${a} y quitas ${b}, cuenta hacia atrás.`;
+        visualDots = { a, b, op: '-' };
+      }
+    } else if (diff === 'med') {
+      // Ages 8-10: times tables 2..9 & 2-digit add/sub
+      const kind = Math.random();
+      if (kind < 0.55) {
+        const a = rand(2, 9), b = rand(3, 9);
+        answer = a * b;
+        text = `${a} × ${b} = ?`;
+        hint = `${a} veces ${b} = ${a} × ${b - 1} (${a * (b - 1)}) + ${a}.`;
+      } else if (kind < 0.8) {
+        const a = rand(15, 58), b = rand(12, 39);
+        answer = a + b;
+        text = `${a} + ${b} = ?`;
+        hint = `Suma primero las decenas y luego las unidades.`;
+      } else {
+        const a = rand(30, 85), b = rand(11, 29);
+        answer = a - b;
+        text = `${a} − ${b} = ?`;
+        hint = `Resta ${Math.floor(b / 10) * 10} primero y luego ${b % 10}.`;
+      }
+    } else {
+      // Ages 10+: exact division, missing factor, mixed ops
+      const kind = Math.random();
+      if (kind < 0.4) {
+        const b = rand(3, 9), q = rand(4, 12);
+        const a = b * q;
+        answer = q;
+        text = `${a} ÷ ${b} = ?`;
+        hint = `¿Qué número multiplicado por ${b} da ${a}?`;
+      } else if (kind < 0.75) {
+        const a = rand(4, 9), x = rand(3, 11);
+        answer = x;
+        text = `${a} × ? = ${a * x}`;
+        hint = `Divide ${a * x} entre ${a}.`;
+      } else {
+        const a = rand(3, 8), b = rand(2, 7), c = rand(4, 15);
+        answer = a * b + c;
+        text = `(${a} × ${b}) + ${c} = ?`;
+        hint = `Primero resuelve ${a} × ${b} = ${a * b}, luego suma ${c}.`;
+      }
+    }
+
+    // Generate 3 smart distinct distractors
+    const opts = new Set([answer]);
+    const offsets = [-10, -3, -2, -1, 1, 2, 3, 4, 5, 10];
+    let guard = 0;
+    while (opts.size < 4 && guard < 40) {
+      guard++;
+      const cand = answer + offsets[Math.floor(Math.random() * offsets.length)];
+      if (cand >= 0 && cand !== answer) opts.add(cand);
+    }
+    while (opts.size < 4) opts.add(answer + opts.size + 1);
+    const choices = [...opts].sort(() => Math.random() - 0.5);
+    return { text, answer, choices, hint, visualDots };
+  }
+
+  function renderMathGame(root) {
+    let diff = 'easy';
+    let turboMode = false;
+    const TOTAL_Q = 10;
+    let qIndex = 0;
+    let correctCount = 0;
+    let streak = 0;
+    let currentQ = generateMathQuestion(diff);
+    let showHint = false;
+    let feedback = '';
+    let shakeWrong = false;
+    let timeLeft = 15;
+    let timerId = null;
+
+    function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } }
+    cleanupCurrentGame = stopTimer;
+
+    function startQuestionTimer() {
+      stopTimer();
+      if (!turboMode) return;
+      timeLeft = 15;
+      timerId = setInterval(() => {
+        timeLeft -= 1;
+        const el = document.getElementById('mt-timer');
+        if (el) el.textContent = `⏱️ ${timeLeft}s`;
+        if (timeLeft <= 0) {
+          stopTimer();
+          SoundFX.play('error');
+          streak = 0;
+          showHint = true;
+          feedback = '¡Se acabó el tiempo turbo! Mira la pista e inténtalo.';
+          draw();
+        }
+      }, 1000);
+    }
+
+    function reset() {
+      stopTimer();
+      qIndex = 0;
+      correctCount = 0;
+      streak = 0;
+      showHint = false;
+      feedback = '';
+      currentQ = generateMathQuestion(diff);
+      startQuestionTimer();
+      draw();
+    }
+
+    function showHelp() {
+      openModal(`
+        <h2 class="text-xl font-black mb-2">🚀 Cómo jugar Cohete Matemático</h2>
+        <p class="text-[16px] text-[#42557D] mb-3">Responde <strong>10 retos</strong> para llevar tu cohete hasta el planeta destino.</p>
+        <ul class="text-sm space-y-1.5 mb-4">
+          <li>• En <strong>Modo Relax</strong> no hay reloj: piensa tranquilo.</li>
+          <li>• En <strong>Modo Turbo</strong> tienes 15 segundos por reto.</li>
+          <li>• Si te equivocas, te damos una <strong>pista</strong> para que lo logres tú solo.</li>
+        </ul>
+        <button id="mt-ok" type="button" class="toy-btn w-full h-12 rounded-2xl bg-[#F59E0B] text-[#132347] font-extrabold border-b-4 border-[#B45309]">¡Despegar!</button>
+      `);
+      document.getElementById('mt-ok').onclick = closeModal;
+    }
+
+    function pickAnswer(val) {
+      if (val === currentQ.answer) {
+        stopTimer();
+        correctCount += 1;
+        streak += 1;
+        SoundFX.play('match', streak);
+        qIndex += 1;
+        if (qIndex >= TOTAL_Q) {
+          if (correctCount > state.best.mathBestScore) state.best.mathBestScore = correctCount;
+          const stars = correctCount >= 9 ? 3 : correctCount >= 6 ? 2 : 1;
+          addStars(stars, 'math_win');
+          showVictoryModal({
+            emoji: '🚀',
+            title: '¡Aterrizaje Perfecto!',
+            subtitle: `Completaste los ${TOTAL_Q} retos y llegaste al planeta.`,
+            starsEarned: stars,
+            onReplay: reset,
+          });
+          return;
+        }
+        showHint = false;
+        feedback = streak >= 3 ? `🔥 ¡Racha de ${streak}! ¡Súper bien!` : '✅ ¡Exacto! Tu cohete avanza.';
+        currentQ = generateMathQuestion(diff);
+        startQuestionTimer();
+        draw();
+      } else {
+        streak = 0;
+        showHint = true;
+        shakeWrong = true;
+        SoundFX.play('error');
+        feedback = '¡Casi! Mira la pista y prueba otra respuesta.';
+        draw();
+        setTimeout(() => { shakeWrong = false; }, 260);
+      }
+    }
+
+    function draw() {
+      const pct = Math.round((qIndex / TOTAL_Q) * 100);
+      root.innerHTML = `
+        ${renderGameHud({ title: 'Cohete Matemático', emoji: '🚀' })}
+        <main class="flex-1 flex flex-col">
+          ${renderDifficultyBar(diff)}
+
+          <!-- Mode & Progress -->
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <button id="mt-mode" type="button"
+              class="toy-btn h-10 px-3 rounded-xl border-2 border-[#132347] font-extrabold text-xs ${turboMode ? 'bg-[#FF595E] text-white' : 'bg-[#ECFDF5] text-[#065F46]'}">
+              ${turboMode ? '⚡ Modo Turbo' : '🌿 Modo Relax'}
+            </button>
+            <span id="mt-timer" class="font-extrabold text-sm tabular-nums">${turboMode ? `⏱️ ${timeLeft}s` : `Reto ${qIndex + 1} / ${TOTAL_Q}`}</span>
+          </div>
+
+          <!-- Rocket flight track -->
+          <div class="bg-[#132347] rounded-2xl p-3 mb-3 border-2 border-[#132347]">
+            <div class="flex items-center justify-between text-xs font-bold text-[#CFE3FF] mb-1.5">
+              <span>🌍 Tierra</span>
+              <span>${pct}% combustible</span>
+              <span>🪐 Planeta</span>
+            </div>
+            <div class="relative h-5 rounded-full bg-white/20 overflow-hidden">
+              <div class="h-full bg-[#FFB703] rounded-full transition-all duration-300" style="width:${Math.max(8, pct)}%"></div>
+              <span class="absolute top-1/2 -translate-y-1/2 text-lg transition-all duration-300" style="left:calc(${Math.min(90, Math.max(4, pct))}% - 8px)" aria-hidden="true">🚀</span>
+            </div>
+          </div>
+
+          <!-- Question card -->
+          <div class="bg-white rounded-3xl border-4 border-[#132347] shadow-[0_6px_0_#132347] p-5 text-center mb-3 ${shakeWrong ? 'anim-shake' : ''}">
+            <div class="text-4xl font-black tracking-tight tabular-nums">${currentQ.text}</div>
+
+            ${currentQ.visualDots && currentQ.visualDots.a <= 12 && currentQ.visualDots.b <= 9 ? `
+              <div class="mt-3 flex flex-wrap items-center justify-center gap-2 text-sm">
+                <span class="bg-[#DBEAFE] px-2.5 py-1 rounded-xl font-bold">${'🔵'.repeat(currentQ.visualDots.a)}</span>
+                <span class="font-black text-lg">${currentQ.visualDots.op}</span>
+                <span class="bg-[#FEF3C7] px-2.5 py-1 rounded-xl font-bold">${currentQ.visualDots.op === '+' ? '🟡'.repeat(currentQ.visualDots.b) : '❌'.repeat(currentQ.visualDots.b)}</span>
+              </div>
+            ` : ''}
+
+            ${showHint ? `
+              <div class="mt-3 bg-[#FFFBEB] border-2 border-[#F59E0B] rounded-2xl px-3 py-2 text-sm font-bold text-[#92400E]">
+                💡 ${currentQ.hint}
+              </div>
+            ` : ''}
+          </div>
+
+          <div class="min-h-[26px] text-center text-sm font-extrabold text-[#132347] mb-2">${feedback}</div>
+
+          <!-- 2x2 Big Tactile Answer Buttons -->
+          <div class="grid grid-cols-2 gap-3 mt-auto pb-2">
+            ${currentQ.choices.map((val, idx) => `
+              <button type="button" data-ans="${val}"
+                class="toy-btn h-16 rounded-2xl bg-[#2563EB] text-white text-2xl font-black border-2 border-[#132347] shadow-[0_5px_0_#132347] tabular-nums">
+                ${val}
+              </button>
+            `).join('')}
+          </div>
+        </main>
+      `;
+
+      bindGameHud({ onHelp: showHelp, onRestart: reset });
+      root.querySelectorAll('[data-diff]').forEach(btn => {
+        btn.onclick = () => { diff = btn.dataset.diff; SoundFX.play('tap'); reset(); };
+      });
+      document.getElementById('mt-mode').onclick = () => {
+        turboMode = !turboMode;
+        SoundFX.play('tap');
+        reset();
+      };
+      root.querySelectorAll('[data-ans]').forEach(btn => {
+        btn.onclick = () => pickAnswer(Number(btn.dataset.ans));
+      });
+    }
+
+    reset();
+  }
+
+  /* =========================================================================
+   * 10. GAME 5: ATRAPA ESTRELLAS (60FPS CANVAS ARCADE + GAME FEEL + A11Y)
+   * ========================================================================= */
+  function renderArcadeGame(root) {
+    let diff = 'easy';
+    let rafId = null;
+    let running = false;
+    let paused = false;
+
+    const cfgMap = {
+      easy: { hearts: 4, speed: 125, spawnMs: 920, width: 84, goal: 120 },
+      med:  { hearts: 3, speed: 175, spawnMs: 740, width: 74, goal: 180 },
+      hard: { hearts: 3, speed: 230, spawnMs: 580, width: 66, goal: 250 },
+    };
+
+    let score = 0;
+    let hearts = 4;
+    let combo = 0;
+    let playerX = 180;
+    let targetX = null;
+    let moveDir = 0; // -1, 0, 1
+    let squash = 1;
+    let trauma = 0;
+    let invuln = 0;
+    let items = [];
+    let particles = [];
+    let pops = [];
+    let spawnAcc = 0;
+    let lastTs = 0;
+    let gameEnded = false;
+
+    const W = 360;
+    const H = 410;
+
+    function stopLoop() {
+      running = false;
+      if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+    }
+
+    function onKeyDown(e) {
+      if (e.key === 'ArrowLeft' || e.key === 'a') moveDir = -1;
+      if (e.key === 'ArrowRight' || e.key === 'd') moveDir = 1;
+    }
+    function onKeyUp(e) {
+      if ((e.key === 'ArrowLeft' || e.key === 'a') && moveDir === -1) moveDir = 0;
+      if ((e.key === 'ArrowRight' || e.key === 'd') && moveDir === 1) moveDir = 0;
+    }
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('keyup', onKeyUp);
+
+    cleanupCurrentGame = () => {
+      stopLoop();
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('keyup', onKeyUp);
+    };
+
+    function showHelp() {
+      paused = true;
+      openModal(`
+        <h2 class="text-xl font-black mb-2">⭐ Cómo jugar Atrapa Estrellas</h2>
+        <p class="text-[16px] text-[#42557D] mb-3">Desliza tu nave (o usa los botones ◀ ▶) para atrapar estrellas:</p>
+        <ul class="text-sm space-y-1.5 mb-4">
+          <li>⭐ <strong>Estrella dorada:</strong> +10 puntos y sube tu combo.</li>
+          <li>🌈 <strong>Cometa arcoíris:</strong> +25 puntos bonus.</li>
+          <li>🪨 <strong>Asteroide dormilón:</strong> ¡Esquívalo! Quita 1 corazón ❤️.</li>
+        </ul>
+        <button id="ar-ok" type="button" class="toy-btn w-full h-12 rounded-2xl bg-[#FF595E] text-white font-extrabold border-b-4 border-[#CC2E34]">¡A jugar!</button>
+      `);
+      document.getElementById('ar-ok').onclick = () => { closeModal(); paused = false; lastTs = performance.now(); };
+    }
+
+    function addBurst(x, y, color, count = 10) {
+      if (state.settings.reduceMotion) return;
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const spd = 60 + Math.random() * 110;
+        particles.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 0.45, max: 0.45, color, r: 3 + Math.random() * 3 });
+      }
+    }
+
+    function reset() {
+      stopLoop();
+      const c = cfgMap[diff];
+      score = 0;
+      hearts = c.hearts;
+      combo = 0;
+      playerX = W / 2;
+      targetX = null;
+      moveDir = 0;
+      squash = 1;
+      trauma = 0;
+      invuln = 0;
+      items = [];
+      particles = [];
+      pops = [];
+      spawnAcc = 0;
+      paused = false;
+      gameEnded = false;
+      drawShell();
+      running = true;
+      lastTs = performance.now();
+      rafId = requestAnimationFrame(loop);
+    }
+
+    function updateHudDom() {
+      const sEl = document.getElementById('ar-score');
+      const hEl = document.getElementById('ar-hearts');
+      const cEl = document.getElementById('ar-combo');
+      if (sEl) sEl.textContent = `⭐ ${score}`;
+      if (hEl) hEl.textContent = '❤️'.repeat(Math.max(0, hearts)) + '🤍'.repeat(Math.max(0, cfgMap[diff].hearts - hearts));
+      if (cEl) cEl.textContent = combo >= 2 ? `🔥 x${combo}` : `Meta: ${cfgMap[diff].goal}`;
+    }
+
+    function finishRun() {
+      gameEnded = true;
+      stopLoop();
+      if (score > state.best.arcadeBest) state.best.arcadeBest = score;
+      const goal = cfgMap[diff].goal;
+      const stars = score >= goal ? 3 : score >= Math.round(goal * 0.5) ? 2 : 1;
+      const medal = score >= 100 ? 'arcade_100' : null;
+      addStars(stars, medal);
+      showVictoryModal({
+        emoji: score >= goal ? '🏆' : '⭐',
+        title: score >= goal ? '¡Súper Piloto!' : '¡Gran Partida!',
+        subtitle: `Lograste ${score} puntos (tu récord es ${state.best.arcadeBest}).`,
+        starsEarned: stars,
+        onReplay: reset,
+      });
+    }
+
+    function loop(ts) {
+      if (!running) return;
+      const dt = Math.min(0.05, (ts - lastTs) / 1000);
+      lastTs = ts;
+
+      const canvas = document.getElementById('arcade-canvas');
+      if (!canvas) { stopLoop(); return; }
+      const ctx = canvas.getContext('2d');
+      const c = cfgMap[diff];
+
+      if (!paused && !gameEnded) {
+        // Player movement
+        const halfW = c.width / 2;
+        if (moveDir !== 0) {
+          playerX += moveDir * 310 * dt;
+          targetX = null;
+        } else if (targetX !== null) {
+          playerX += (targetX - playerX) * Math.min(1, dt * 16);
+        }
+        playerX = Math.max(halfW + 6, Math.min(W - halfW - 6, playerX));
+
+        // Decay juice
+        squash += (1 - squash) * Math.min(1, dt * 12);
+        trauma = Math.max(0, trauma - dt * 1.8);
+        if (invuln > 0) invuln = Math.max(0, invuln - dt);
+
+        // Spawn falling items
+        spawnAcc += dt * 1000;
+        if (spawnAcc >= c.spawnMs) {
+          spawnAcc = 0;
+          const roll = Math.random();
+          const kind = roll < 0.14 ? 'comet' : roll < 0.42 ? 'rock' : 'star';
+          items.push({
+            kind,
+            x: 28 + Math.random() * (W - 56),
+            y: -22,
+            vy: c.speed * (kind === 'comet' ? 1.25 : 0.9 + Math.random() * 0.35),
+            r: kind === 'rock' ? 19 : 18,
+          });
+        }
+
+        // Update items & collisions
+        const catchY = H - 46;
+        for (let i = items.length - 1; i >= 0; i--) {
+          const it = items[i];
+          it.y += it.vy * dt;
+          const hitX = Math.abs(it.x - playerX) < (halfW + it.r * 0.65);
+          const hitY = Math.abs(it.y - catchY) < 26;
+
+          if (hitX && hitY) {
+            items.splice(i, 1);
+            if (it.kind === 'rock') {
+              if (invuln <= 0) {
+                hearts -= 1;
+                combo = 0;
+                invuln = 1.1;
+                trauma = state.settings.reduceMotion ? 0 : 0.6;
+                SoundFX.play('hurt');
+                addBurst(it.x, catchY, '#FF595E', 12);
+                pops.push({ x: playerX, y: catchY - 24, text: '¡Uy!', color: '#FF595E', life: 0.7 });
+                updateHudDom();
+                if (hearts <= 0) { finishRun(); return; }
+              }
+            } else {
+              combo += 1;
+              const pts = it.kind === 'comet' ? 25 : 10 + Math.min(10, Math.floor(combo / 3) * 5);
+              score += pts;
+              squash = state.settings.reduceMotion ? 1 : 1.24;
+              SoundFX.play(it.kind === 'comet' ? 'bonus' : 'catch', combo);
+              addBurst(it.x, catchY, it.kind === 'comet' ? '#A78BFA' : '#FFB703', it.kind === 'comet' ? 16 : 9);
+              pops.push({ x: it.x, y: catchY - 22, text: `+${pts}`, color: '#FEF08A', life: 0.7 });
+              updateHudDom();
+            }
+          } else if (it.y > H + 30) {
+            if (it.kind === 'star') combo = 0;
+            items.splice(i, 1);
+          }
+        }
+
+        // Particles & floating pops
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.life -= dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+        for (let i = pops.length - 1; i >= 0; i--) {
+          const pp = pops[i];
+          pp.y -= 42 * dt;
+          pp.life -= dt;
+          if (pp.life <= 0) pops.splice(i, 1);
+        }
+      }
+
+      // Render canvas
+      ctx.save();
+      if (trauma > 0 && !state.settings.reduceMotion) {
+        const sh = trauma * trauma * 8;
+        ctx.translate((Math.random() * 2 - 1) * sh, (Math.random() * 2 - 1) * sh);
+      }
+
+      // Night sky gradient
+      const grad = ctx.createLinearGradient(0, 0, 0, H);
+      grad.addColorStop(0, '#0F1D40');
+      grad.addColorStop(1, '#1E3A73');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Static twinkling background dots
+      ctx.fillStyle = 'rgba(255,255,255,0.28)';
+      for (let i = 0; i < 24; i++) {
+        const sx = (i * 67 + 23) % W;
+        const sy = (i * 89 + 17) % (H - 60);
+        ctx.beginPath();
+        ctx.arc(sx, sy, (i % 2) + 1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Falling items
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (const it of items) {
+        ctx.font = '30px sans-serif';
+        const icon = it.kind === 'comet' ? '🌈' : it.kind === 'rock' ? '🪨' : '⭐';
+        ctx.fillText(icon, it.x, it.y);
+      }
+
+      // Particles
+      for (const p of particles) {
+        ctx.globalAlpha = Math.max(0, p.life / p.max);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Player saucer
+      const catchY = H - 46;
+      const blinkHide = invuln > 0 && Math.floor(invuln * 6) % 2 === 0;
+      if (!blinkHide) {
+        ctx.save();
+        ctx.translate(playerX, catchY);
+        ctx.scale(squash, 2 - squash);
+        // Saucer body
+        ctx.fillStyle = '#38BDF8';
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(-c.width / 2, -13, c.width, 26, 13);
+        ctx.fill();
+        ctx.stroke();
+        // Cute pilot dome
+        ctx.font = '22px sans-serif';
+        ctx.fillText(getCurrentAvatar().emoji, 0, -14);
+        ctx.restore();
+      }
+
+      // Floating pops
+      for (const pp of pops) {
+        ctx.globalAlpha = Math.max(0, pp.life / 0.7);
+        ctx.font = '900 18px sans-serif';
+        ctx.fillStyle = pp.color;
+        ctx.fillText(pp.text, pp.x, pp.y);
+      }
+      ctx.globalAlpha = 1;
+      ctx.restore();
+
+      rafId = requestAnimationFrame(loop);
+    }
+
+    function drawShell() {
+      root.innerHTML = `
+        ${renderGameHud({ title: 'Atrapa Estrellas', emoji: '⭐' })}
+        <main class="flex-1 flex flex-col">
+          ${renderDifficultyBar(diff)}
+
+          <div class="flex items-center justify-between bg-white border-2 border-[#132347] rounded-2xl px-3.5 py-2 mb-2 font-extrabold text-sm">
+            <span id="ar-score" class="tabular-nums text-[16px]">⭐ ${score}</span>
+            <span id="ar-hearts" aria-label="Vidas">${'❤️'.repeat(hearts)}</span>
+            <span id="ar-combo" class="text-[#2563EB]">Meta: ${cfgMap[diff].goal}</span>
+          </div>
+
+          <div class="w-full max-w-[368px] mx-auto rounded-3xl overflow-hidden border-4 border-[#132347] shadow-[0_6px_0_#132347] touch-none select-none">
+            <canvas id="arcade-canvas" width="${W}" height="${H}" class="w-full h-auto block"></canvas>
+          </div>
+
+          <!-- Single-pointer / tap accessible controls (WCAG 2.5.7) -->
+          <div class="grid grid-cols-2 gap-3 mt-3 max-w-[368px] w-full mx-auto">
+            <button id="ar-left" type="button" aria-label="Mover a la izquierda"
+              class="toy-btn h-16 rounded-2xl bg-[#2563EB] text-white text-3xl font-black border-2 border-[#132347] shadow-[0_5px_0_#132347]">◀</button>
+            <button id="ar-right" type="button" aria-label="Mover a la derecha"
+              class="toy-btn h-16 rounded-2xl bg-[#2563EB] text-white text-3xl font-black border-2 border-[#132347] shadow-[0_5px_0_#132347]">▶</button>
+          </div>
+        </main>
+      `;
+
+      bindGameHud({ onHelp: showHelp, onRestart: reset });
+      root.querySelectorAll('[data-diff]').forEach(btn => {
+        btn.onclick = () => { diff = btn.dataset.diff; SoundFX.play('tap'); reset(); };
+      });
+
+      const cv = document.getElementById('arcade-canvas');
+      function setPointerX(clientX) {
+        const rect = cv.getBoundingClientRect();
+        targetX = ((clientX - rect.left) / rect.width) * W;
+      }
+      cv.addEventListener('pointerdown', (e) => { SoundFX.unlock(); setPointerX(e.clientX); });
+      cv.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') setPointerX(e.clientX); });
+
+      const btnL = document.getElementById('ar-left');
+      const btnR = document.getElementById('ar-right');
+      const bindHold = (el, dir) => {
+        el.addEventListener('pointerdown', (e) => { e.preventDefault(); SoundFX.unlock(); moveDir = dir; });
+        el.addEventListener('pointerup', () => { if (moveDir === dir) moveDir = 0; });
+        el.addEventListener('pointerleave', () => { if (moveDir === dir) moveDir = 0; });
+        el.addEventListener('pointercancel', () => { if (moveDir === dir) moveDir = 0; });
+      };
+      bindHold(btnL, -1);
+      bindHold(btnR, 1);
+    }
+
+    reset();
+  }
+
+  /* =========================================================================
+   * 11. MAIN RENDER DISPATCH
+   * ========================================================================= */
+  function renderApp() {
+    const root = document.getElementById('app');
+    switch (currentRoute) {
+      case 'home': renderHome(root); break;
+      case 'collection': renderCollection(root); break;
+      case 'chess': renderChessGame(root); break;
+      case 'logic': renderLogicGame(root); break;
+      case 'memory': renderMemoryGame(root); break;
+      case 'math': renderMathGame(root); break;
+      case 'arcade': renderArcadeGame(root); break;
+      default: renderHome(root);
+    }
+  }
+
+  // Unlock Web Audio on first tap anywhere
+  document.addEventListener('pointerdown', () => SoundFX.unlock(), { once: true });
+
+  renderApp();
+  if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }
+})();
+</script>
+</body>
+</html>

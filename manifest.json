@@ -1,0 +1,19 @@
+{
+  "name": "ChispaLab — Juegos para Niños 7+",
+  "short_name": "ChispaLab",
+  "description": "App móvil segura de 5 juegos educativos y divertidos para niños de 7 años en adelante: Ajedrez Júnior, Lógica, Memoria, Matemáticas y Arcade.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#D9ECFF",
+  "theme_color": "#2563EB",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
