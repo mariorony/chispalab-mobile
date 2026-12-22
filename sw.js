@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chispalab-v1';
+const CACHE_NAME = 'chispalab-v2';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (event) => {
